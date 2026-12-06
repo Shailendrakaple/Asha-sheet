@@ -83,11 +83,7 @@ import com.example.data.model.IncentiveField
 import com.example.ui.components.formatRupees
 import com.example.ui.theme.DevanagariFontFamily
 import com.example.ui.theme.MedicalAmberTertiary
-import com.example.ui.theme.MedicalCyanOnPrimary
-import com.example.ui.theme.MedicalCyanPrimary
 import com.example.ui.theme.MedicalEmeraldSuccess
-import com.example.ui.theme.MedicalNavySurface
-import com.example.ui.theme.MedicalSlateCard
 import com.example.ui.theme.MonoNumeralFontFamily
 
 enum class WizardStage(
@@ -149,7 +145,7 @@ fun GuidedWizardScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MedicalNavySurface,
+                    containerColor = MaterialTheme.colorScheme.surface,
                 ),
                 navigationIcon = {
                     IconButton(
@@ -159,7 +155,7 @@ fun GuidedWizardScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.action_back),
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 },
@@ -170,8 +166,8 @@ fun GuidedWizardScreen(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = MedicalCyanPrimary.copy(alpha = 0.18f),
-                            border = BorderStroke(1.dp, MedicalCyanPrimary.copy(alpha = 0.45f)),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
                             modifier = Modifier.size(34.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -179,7 +175,7 @@ fun GuidedWizardScreen(
                                     text = "${worker.serialNo}",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontFamily = MonoNumeralFontFamily,
-                                    color = MedicalCyanPrimary,
+                                    color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
@@ -189,7 +185,7 @@ fun GuidedWizardScreen(
                                 text = worker.ashaName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontFamily = DevanagariFontFamily,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -210,7 +206,7 @@ fun GuidedWizardScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = stringResource(R.string.action_previous_worker),
-                            tint = if (workerIndex > 0) Color.White else Color.White.copy(alpha = 0.3f),
+                            tint = if (workerIndex > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                         )
                     }
                     IconButton(
@@ -221,7 +217,7 @@ fun GuidedWizardScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = stringResource(R.string.action_next_worker),
-                            tint = if (workerIndex < totalWorkers - 1) Color.White else Color.White.copy(alpha = 0.3f),
+                            tint = if (workerIndex < totalWorkers - 1) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                         )
                     }
                 },
@@ -295,7 +291,7 @@ fun GuidedWizardScreen(
                     item(key = "stage_card_header") {
                         Surface(
                             shape = MaterialTheme.shapes.medium,
-                            color = MedicalSlateCard,
+                            color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -303,7 +299,7 @@ fun GuidedWizardScreen(
                                 Text(
                                     text = stage.stageTitle,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MedicalCyanPrimary,
+                                    color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
@@ -334,14 +330,14 @@ fun GuidedWizardScreen(
                                     Text(
                                         text = group.shortTitle,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                                 Text(
                                     text = formatRupees(worker.groupTotal(group)),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontFamily = MonoNumeralFontFamily,
-                                    color = MedicalCyanPrimary,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
@@ -369,7 +365,7 @@ private fun StageStepHeader(
     onSelectStage: (Int) -> Unit,
 ) {
     Surface(
-        color = MedicalNavySurface,
+        color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -386,14 +382,14 @@ private fun StageStepHeader(
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = when {
-                        isActive -> MedicalCyanPrimary.copy(alpha = 0.2f)
+                        isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                         isDone -> MedicalEmeraldSuccess.copy(alpha = 0.12f)
-                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                     },
                     border = BorderStroke(
                         width = if (isActive) 1.5.dp else 1.dp,
                         color = when {
-                            isActive -> MedicalCyanPrimary
+                            isActive -> MaterialTheme.colorScheme.primary
                             isDone -> MedicalEmeraldSuccess.copy(alpha = 0.5f)
                             else -> MaterialTheme.colorScheme.outline
                         },
@@ -420,7 +416,7 @@ private fun StageStepHeader(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                             color = when {
-                                isActive -> MedicalCyanPrimary
+                                isActive -> MaterialTheme.colorScheme.primary
                                 isDone -> MedicalEmeraldSuccess
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
@@ -440,7 +436,7 @@ private fun WorkerSummaryStrip(
     val stageSum = currentStage.allFields.sumOf { worker.getValue(it) }
 
     Surface(
-        color = MedicalSlateCard,
+        color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -461,7 +457,7 @@ private fun WorkerSummaryStrip(
                     text = formatRupees(stageSum),
                     style = MaterialTheme.typography.labelLarge,
                     fontFamily = MonoNumeralFontFamily,
-                    color = MedicalCyanPrimary,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -505,10 +501,10 @@ private fun WizardActivityCard(
 
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = if (isNonZero) MedicalSlateCard else MedicalSlateCard.copy(alpha = 0.65f),
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = if (isNonZero) 1.5.dp else 1.dp,
-            color = if (isNonZero) MedicalCyanPrimary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline,
+            color = if (isNonZero) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline,
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -525,7 +521,7 @@ private fun WizardActivityCard(
                     Text(
                         text = field.shortLabel,
                         style = MaterialTheme.typography.titleSmall,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
@@ -577,7 +573,7 @@ private fun WizardActivityCard(
                             fontFamily = MonoNumeralFontFamily,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
-                            color = if (isNonZero) MedicalCyanPrimary else Color.White,
+                            color = if (isNonZero) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         ),
                         modifier = Modifier
                             .width(80.dp)
@@ -633,8 +629,8 @@ private fun WizardActivityCard(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MedicalCyanPrimary.copy(alpha = 0.25f),
-                            selectedLabelColor = MedicalCyanPrimary,
+                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                            selectedLabelColor = MaterialTheme.colorScheme.primary,
                         ),
                         modifier = Modifier.height(32.dp),
                     )
@@ -659,7 +655,7 @@ private fun WizardBottomActionBar(
     val isLastWorker = workerIndex == totalWorkers - 1
 
     Surface(
-        color = MedicalNavySurface,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -687,8 +683,8 @@ private fun WizardBottomActionBar(
                     onClick = onQuickApplyFixed,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MedicalCyanPrimary.copy(alpha = 0.18f),
-                        contentColor = MedicalCyanPrimary,
+                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        contentColor = MaterialTheme.colorScheme.primary,
                     ),
                     modifier = Modifier
                         .height(48.dp)
@@ -704,8 +700,8 @@ private fun WizardBottomActionBar(
                 onClick = onNextStage,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isLastStage) MedicalEmeraldSuccess else MedicalCyanPrimary,
-                    contentColor = if (isLastStage) Color.White else MedicalCyanOnPrimary,
+                    containerColor = if (isLastStage) MedicalEmeraldSuccess else MaterialTheme.colorScheme.primary,
+                    contentColor = if (isLastStage) Color.White else MaterialTheme.colorScheme.onPrimary,
                 ),
                 modifier = Modifier
                     .weight(1f)

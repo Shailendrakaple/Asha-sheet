@@ -70,11 +70,16 @@ val MedicalShapes = Shapes(
 
 @Composable
 fun AshaSheetTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    themeMode: AppThemeMode = AppThemeMode.DARK,
     content: @Composable () -> Unit,
 ) {
-    // Default to the high-contrast dark medical slate aesthetic for clarity and clinical precision
-    val colorScheme = if (darkTheme) DarkMedicalSlateColorScheme else DarkMedicalSlateColorScheme
+    val isSystemDark = isSystemInDarkTheme()
+    val isDark = when (themeMode) {
+        AppThemeMode.DARK -> true
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.SYSTEM -> isSystemDark
+    }
+    val colorScheme = if (isDark) DarkMedicalSlateColorScheme else LightMedicalSlateColorScheme
 
     MaterialTheme(
         colorScheme = colorScheme,

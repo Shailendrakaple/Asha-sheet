@@ -85,7 +85,7 @@ fun RatesAndSetupTabScreen(
         item(key = "tab3_quick_resets") {
             Surface(
                 shape = MaterialTheme.shapes.large,
-                color = MedicalSlateCard,
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -96,7 +96,7 @@ fun RatesAndSetupTabScreen(
                     Text(
                         text = "Data Reset Controls",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
                     )
                     Row(
@@ -144,7 +144,7 @@ fun RatesAndSetupTabScreen(
                 text = "OFFICIAL NHM INCENTIVE RATE CHART (27 ACTIVITIES)",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = MedicalCyanPrimary,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -152,7 +152,7 @@ fun RatesAndSetupTabScreen(
         items(ActivityGroup.entries, key = { it.name }) { group ->
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = MedicalSlateCard,
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -170,7 +170,7 @@ fun RatesAndSetupTabScreen(
                         Text(
                             text = group.pdfHeader,
                             style = MaterialTheme.typography.titleSmall,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -184,7 +184,7 @@ fun RatesAndSetupTabScreen(
                             Text(
                                 text = field.shortLabel,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f),
                             )
                             Surface(
@@ -192,14 +192,14 @@ fun RatesAndSetupTabScreen(
                                 color = if (field.isFixedRegular) {
                                     MedicalEmeraldSuccess.copy(alpha = 0.16f)
                                 } else {
-                                    MedicalCyanPrimary.copy(alpha = 0.14f)
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                                 },
                             ) {
                                 Text(
                                     text = field.rateLabel,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontFamily = MonoNumeralFontFamily,
-                                    color = if (field.isFixedRegular) MedicalEmeraldSuccess else MedicalCyanPrimary,
+                                    color = if (field.isFixedRegular) MedicalEmeraldSuccess else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 )
                             }
@@ -229,7 +229,7 @@ private fun InlineHeaderSetupCard(
 
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = MedicalSlateCard,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -248,7 +248,7 @@ private fun InlineHeaderSetupCard(
                     Icon(
                         imageVector = Icons.Filled.Edit,
                         contentDescription = null,
-                        tint = MedicalCyanPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -256,21 +256,21 @@ private fun InlineHeaderSetupCard(
                         Text(
                             text = "PHC Header & Signatures",
                             style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
                             text = report.displayTitle,
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = DevanagariFontFamily,
-                            color = MedicalCyanPrimary,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
                 Text(
                     text = if (expanded) "Collapse" else "Edit",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MedicalCyanPrimary,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
 
@@ -279,10 +279,10 @@ private fun InlineHeaderSetupCard(
                     value = phcName,
                     onValueChange = { phcName = it },
                     label = { Text(stringResource(R.string.phc_name_label)) },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MedicalNavySurface,
-                        unfocusedContainerColor = MedicalNavySurface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -291,10 +291,10 @@ private fun InlineHeaderSetupCard(
                         value = monthName,
                         onValueChange = { monthName = it },
                         label = { Text(stringResource(R.string.month_label)) },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MedicalNavySurface,
-                            unfocusedContainerColor = MedicalNavySurface,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                         ),
                         modifier = Modifier.weight(1.2f),
                     )
@@ -304,8 +304,8 @@ private fun InlineHeaderSetupCard(
                         label = { Text(stringResource(R.string.year_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MedicalNavySurface,
-                            unfocusedContainerColor = MedicalNavySurface,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                         ),
                         modifier = Modifier.weight(0.8f),
                     )
@@ -314,10 +314,10 @@ private fun InlineHeaderSetupCard(
                     value = orgTitle,
                     onValueChange = { orgTitle = it },
                     label = { Text(stringResource(R.string.org_title_label)) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MedicalNavySurface,
-                        unfocusedContainerColor = MedicalNavySurface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -325,10 +325,10 @@ private fun InlineHeaderSetupCard(
                     value = schemeTitle,
                     onValueChange = { schemeTitle = it },
                     label = { Text(stringResource(R.string.scheme_title_label)) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MedicalNavySurface,
-                        unfocusedContainerColor = MedicalNavySurface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -337,10 +337,10 @@ private fun InlineHeaderSetupCard(
                         value = leftTitle,
                         onValueChange = { leftTitle = it },
                         label = { Text(stringResource(R.string.left_signatory_label)) },
-                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MedicalNavySurface,
-                            unfocusedContainerColor = MedicalNavySurface,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                         ),
                         modifier = Modifier.weight(1f),
                     )
@@ -348,10 +348,10 @@ private fun InlineHeaderSetupCard(
                         value = rightTitle,
                         onValueChange = { rightTitle = it },
                         label = { Text(stringResource(R.string.right_signatory_label)) },
-                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MedicalNavySurface,
-                            unfocusedContainerColor = MedicalNavySurface,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                         ),
                         modifier = Modifier.weight(1f),
                     )

@@ -78,8 +78,6 @@ import com.example.ui.theme.MedicalAmberTertiary
 import com.example.ui.theme.MedicalCyanOnPrimary
 import com.example.ui.theme.MedicalCyanPrimary
 import com.example.ui.theme.MedicalEmeraldSuccess
-import com.example.ui.theme.MedicalNavySurface
-import com.example.ui.theme.MedicalSlateCard
 import com.example.ui.theme.MonoNumeralFontFamily
 
 @Composable
@@ -175,7 +173,7 @@ fun MonthlyReportHubScreen(
                                 Text(
                                     text = result.savedLocationLabel,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -184,7 +182,7 @@ fun MonthlyReportHubScreen(
                                 onClick = onOpenPdf,
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                             ) {
-                                Text("Open", color = MedicalCyanPrimary)
+                                Text("Open", color = MaterialTheme.colorScheme.primary)
                             }
                             IconButton(
                                 onClick = onDismissDownloadBanner,
@@ -193,7 +191,7 @@ fun MonthlyReportHubScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Close,
                                     contentDescription = stringResource(R.string.action_close),
-                                    tint = Color.White,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
@@ -230,7 +228,7 @@ fun MonthlyReportHubScreen(
                                     Icon(
                                         Icons.Filled.Search,
                                         contentDescription = null,
-                                        tint = MedicalCyanPrimary,
+                                        tint = MaterialTheme.colorScheme.primary,
                                     )
                                 },
                                 trailingIcon = {
@@ -246,9 +244,9 @@ fun MonthlyReportHubScreen(
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MedicalNavySurface,
-                                    unfocusedContainerColor = MedicalNavySurface,
-                                    focusedBorderColor = MedicalCyanPrimary,
+                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
                                     unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                                 ),
                                 modifier = Modifier
@@ -263,8 +261,8 @@ fun MonthlyReportHubScreen(
                                 FilledTonalButton(
                                     onClick = onStartWizard,
                                     colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = MedicalCyanPrimary.copy(alpha = 0.2f),
-                                        contentColor = MedicalCyanPrimary,
+                                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                        contentColor = MaterialTheme.colorScheme.primary,
                                     ),
                                     contentPadding = PaddingValues(horizontal = 10.dp),
                                     modifier = Modifier
@@ -280,8 +278,8 @@ fun MonthlyReportHubScreen(
                                 FilledTonalButton(
                                     onClick = onOpenBulkTools,
                                     colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = MedicalSlateCard,
-                                        contentColor = Color.White,
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
                                     ),
                                     contentPadding = PaddingValues(horizontal = 10.dp),
                                     modifier = Modifier
@@ -335,7 +333,7 @@ fun MonthlyReportHubScreen(
                         item(key = "empty_roster") {
                             Surface(
                                 shape = MaterialTheme.shapes.large,
-                                color = MedicalSlateCard,
+                                color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -347,7 +345,7 @@ fun MonthlyReportHubScreen(
                                     Text(
                                         text = if (searchQuery.isNotBlank()) "No matching ASHA worker found" else "No ASHA workers yet",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
                                         text = "Tap 'Add' above to add a worker to Monthly Report.",
@@ -512,7 +510,7 @@ private fun CompactMonthlyHeroCard(
                     Text(
                         text = "MONTHLY REPORT TOTAL",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = Color(0xFF94A3B8),
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
@@ -622,7 +620,7 @@ private fun FrontViewToggleRow(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MedicalNavySurface,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -671,8 +669,8 @@ private fun FrontSegmentPill(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) MedicalCyanPrimary.copy(alpha = 0.22f) else Color.Transparent,
-        border = if (selected) BorderStroke(1.dp, MedicalCyanPrimary.copy(alpha = 0.6f)) else null,
+        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent,
+        border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)) else null,
         modifier = modifier
             .height(44.dp)
             .clip(RoundedCornerShape(10.dp))
@@ -687,7 +685,7 @@ private fun FrontSegmentPill(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (selected) MedicalCyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(5.dp))
@@ -695,7 +693,7 @@ private fun FrontSegmentPill(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MedicalCyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -714,10 +712,10 @@ private fun FrontRosterWorkerCard(
 
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = if (isSelected) MedicalSlateCard else MedicalSlateCard.copy(alpha = 0.85f),
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) MedicalCyanPrimary else MaterialTheme.colorScheme.outline,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -735,13 +733,13 @@ private fun FrontRosterWorkerCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(MedicalCyanPrimary.copy(alpha = 0.16f)),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
             ) {
                 Text(
                     text = worker.serialNo.toString().padStart(2, '0'),
                     style = MaterialTheme.typography.labelLarge,
                     fontFamily = MonoNumeralFontFamily,
-                    color = MedicalCyanPrimary,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -751,7 +749,7 @@ private fun FrontRosterWorkerCard(
                     text = worker.ashaName,
                     style = MaterialTheme.typography.titleMedium,
                     fontFamily = DevanagariFontFamily,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -759,7 +757,7 @@ private fun FrontRosterWorkerCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = if (fixedSum >= 2000) MedicalEmeraldSuccess.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (fixedSum >= 2000) MedicalEmeraldSuccess.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
                     ) {
                         Text(
                             text = "Fixed ₹$fixedSum",
@@ -771,7 +769,7 @@ private fun FrontRosterWorkerCard(
                     }
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = MedicalAmberTertiary.copy(alpha = 0.18f),
+                        color = MedicalAmberTertiary.copy(alpha = 0.16f),
                     ) {
                         Text(
                             text = "+Act ₹$variableSum",
@@ -790,7 +788,7 @@ private fun FrontRosterWorkerCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontFamily = MonoNumeralFontFamily,
                     fontWeight = FontWeight.Bold,
-                    color = MedicalCyanPrimary,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,

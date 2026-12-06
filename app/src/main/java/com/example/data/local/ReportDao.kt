@@ -53,4 +53,54 @@ interface ReportDao {
 
     @Query("DELETE FROM asha_workers WHERE id = :workerId")
     suspend fun deleteWorkerById(workerId: Long)
+
+    // Extra Money Reports
+    @Query("SELECT * FROM extra_money_reports ORDER BY updatedAt DESC, id DESC LIMIT 1")
+    fun observeLatestExtraMoneyReport(): Flow<ExtraMoneyReportEntity?>
+
+    @Query("SELECT * FROM extra_money_reports ORDER BY updatedAt DESC, id DESC")
+    fun observeAllExtraMoneyReports(): Flow<List<ExtraMoneyReportEntity>>
+
+    @Query("SELECT COUNT(*) FROM extra_money_reports")
+    suspend fun getExtraMoneyReportCount(): Int
+
+    @Query("SELECT * FROM extra_money_reports WHERE id = :reportId LIMIT 1")
+    suspend fun getExtraMoneyReportById(reportId: Long): ExtraMoneyReportEntity?
+
+    @Query("SELECT * FROM extra_money_reports ORDER BY updatedAt DESC, id DESC LIMIT 1")
+    suspend fun getLatestExtraMoneyReportOnce(): ExtraMoneyReportEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertExtraMoneyReport(report: ExtraMoneyReportEntity): Long
+
+    @Update
+    suspend fun updateExtraMoneyReport(report: ExtraMoneyReportEntity)
+
+    @Query("DELETE FROM extra_money_reports WHERE id = :reportId")
+    suspend fun deleteExtraMoneyReportById(reportId: Long)
+
+    // Extra Money Records
+    @Query("SELECT * FROM extra_money_records WHERE reportId = :reportId ORDER BY serialNo ASC, id ASC")
+    fun observeExtraMoneyRecords(reportId: Long): Flow<List<ExtraMoneyRecordEntity>>
+
+    @Query("SELECT * FROM extra_money_records WHERE reportId = :reportId ORDER BY serialNo ASC, id ASC")
+    suspend fun getExtraMoneyRecordsOnce(reportId: Long): List<ExtraMoneyRecordEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertExtraMoneyRecord(record: ExtraMoneyRecordEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertExtraMoneyRecords(records: List<ExtraMoneyRecordEntity>)
+
+    @Update
+    suspend fun updateExtraMoneyRecord(record: ExtraMoneyRecordEntity)
+
+    @Update
+    suspend fun updateExtraMoneyRecords(records: List<ExtraMoneyRecordEntity>)
+
+    @Query("DELETE FROM extra_money_records WHERE id = :recordId")
+    suspend fun deleteExtraMoneyRecordById(recordId: Long)
+
+    @Query("DELETE FROM extra_money_records WHERE reportId = :reportId")
+    suspend fun deleteAllExtraMoneyRecordsForReport(reportId: Long)
 }

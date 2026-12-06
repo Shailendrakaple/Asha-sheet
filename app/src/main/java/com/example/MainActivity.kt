@@ -64,15 +64,27 @@ import com.example.ui.components.BulkRefillSheet
 import com.example.ui.components.NewMonthReportDialog
 import com.example.ui.components.ReportSwitcherSheet
 import com.example.ui.components.SettingsSheet
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import com.example.ui.screens.AshaReportsHomeScreen
+import com.example.ui.screens.ExtraMoneyTabScreen
 import com.example.ui.screens.GuidedWizardScreen
 import com.example.ui.screens.MonthlyReportHubScreen
 import com.example.ui.screens.RatesAndSetupTabScreen
 import com.example.ui.screens.SavedReportsTabScreen
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.AshaSheetTheme
 import com.example.ui.theme.DevanagariFontFamily
 import com.example.ui.theme.MedicalCyanOnPrimary
 import com.example.ui.theme.MedicalCyanPrimary
 import com.example.ui.theme.MedicalNavySurface
+import com.example.ui.theme.ThemePreferences
+
+enum class AppScreen {
+    HOME,
+    MONTHLY_REPORT,
+    EXTRA_MONEY,
+}
 
 enum class MainPageTab(val title: String) {
     MONTHLY_REPORT("Monthly Report"),
@@ -86,13 +98,19 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val database = AppDatabase.getInstance(applicationContext)
         val repository = ReportRepository(database.reportDao())
+        val themePreferences = ThemePreferences(applicationContext)
 
         setContent {
-            AshaSheetTheme {
+            val currentThemeMode by themePreferences.themeMode.collectAsStateWithLifecycle()
+            AshaSheetTheme(themeMode = currentThemeMode) {
                 val vm: ReportViewModel = viewModel(
                     factory = ReportViewModel.Factory(application, repository),
                 )
-                MonthlyReportApp(viewModel = vm)
+                MonthlyReportApp(
+                    viewModel = vm,
+                    currentThemeMode = currentThemeMode,
+                    onThemeModeChange = themePreferences::setThemeMode,
+                )
             }
         }
     }
@@ -100,7 +118,11 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MonthlyReportApp(viewModel: ReportViewModel) {
+fun MonthlyReportApp(
+    viewModel: ReportViewModel,
+    currentThemeMode: AppThemeMode,
+    onThemeModeChange: (AppThemeMode) -> Unit,
+) {
     val context = LocalContext.current
     val reports by viewModel.reports.collectAsStateWithLifecycle()
     val activeReport by viewModel.activeReport.collectAsStateWithLifecycle()
@@ -113,6 +135,13 @@ fun MonthlyReportApp(viewModel: ReportViewModel) {
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val isExporting by viewModel.isExporting.collectAsStateWithLifecycle()
 
+    val extraMoneyReport by viewModel.extraMoneyReport.collectAsStateWithLifecycle()
+    val extraMoneyRecords by viewModel.extraMoneyRecords.collectAsStateWithLifecycle()
+    val extraMoneyPdfPreviewState by viewModel.extraMoneyPdfPreviewState.collectAsStateWithLifecycle()
+    val extraMoneyLastDownload by viewModel.extraMoneyLastDownload.collectAsStateWithLifecycle()
+    val isExtraMoneyExporting by viewModel.isExtraMoneyExporting.collectAsStateWithLifecycle()
+
+    var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
     var selectedMainTab by remember { mutableStateOf(MainPageTab.MONTHLY_REPORT) }
     var showReportSwitcher by remember { mutableStateOf(false) }
     var showNewMonthDialog by remember { mutableStateOf(false) }
@@ -156,47 +185,89 @@ fun MonthlyReportApp(viewModel: ReportViewModel) {
         }
     }
 
+    val shareExtraMoneyPdfAction: () -> Unit = {
+        viewModel.prepareExtraMoneyPdfFileForAction { file, title ->
+            val intent = PdfExportManager.createShareIntent(context, file, "Extra Money Report - $title")
+            context.startActivity(intent)
+        }
+    }
+
+    val openExtraMoneyPdfAction: () -> Unit = {
+        viewModel.prepareExtraMoneyPdfFileForAction { file, _ ->
+            try {
+                context.startActivity(PdfExportManager.createOpenIntent(context, file))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, "No external PDF viewer found", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val printExtraMoneyPdfAction: () -> Unit = {
+        viewModel.prepareExtraMoneyPdfFileForAction { file, title ->
+            PdfExportManager.printPdf(context, file, "Extra Money - $title", isLandscape = false)
+        }
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isExpanded = maxWidth >= 840.dp
 
-        // Full-screen Guided Card Wizard when a worker is tapped on handheld screens
-        if (!isExpanded && selectedWorker != null) {
-            val worker = selectedWorker!!
-            val workerIdx = workers.indexOfFirst { it.id == worker.id }.coerceAtLeast(0)
-            GuidedWizardScreen(
-                worker = worker,
-                workerIndex = workerIdx,
-                totalWorkers = workers.size,
-                onBack = { viewModel.openWorkerEditor(null) },
-                onPreviousWorker = { viewModel.navigateWorkerRelative(-1) },
-                onNextWorker = { viewModel.navigateWorkerRelative(1) },
-                onUpdateWorker = { viewModel.updateWorker(it) },
-            )
-        } else {
-            Scaffold(
-                contentWindowInsets = WindowInsets.safeDrawing,
-                containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                topBar = {
-                    Column(modifier = Modifier.fillMaxWidth()) {
+        when (currentScreen) {
+            AppScreen.HOME -> {
+                AshaReportsHomeScreen(
+                    activeReport = activeReport,
+                    workers = workers,
+                    extraMoneyReport = extraMoneyReport,
+                    extraMoneyRecords = extraMoneyRecords,
+                    onOpenMonthlyReport = {
+                        selectedMainTab = MainPageTab.MONTHLY_REPORT
+                        currentScreen = AppScreen.MONTHLY_REPORT
+                    },
+                    onOpenExtraMoney = {
+                        currentScreen = AppScreen.EXTRA_MONEY
+                    },
+                    onOpenSettings = { showSettingsSheet = true },
+                    onSelectMonthYear = { month, year -> viewModel.updateReportMonthYear(month, year) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            AppScreen.EXTRA_MONEY -> {
+                BackHandler { currentScreen = AppScreen.HOME }
+                Scaffold(
+                    contentWindowInsets = WindowInsets.safeDrawing,
+                    containerColor = MaterialTheme.colorScheme.background,
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    topBar = {
                         TopAppBar(
                             colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = MedicalNavySurface,
+                                containerColor = MaterialTheme.colorScheme.surface,
                             ),
+                            navigationIcon = {
+                                IconButton(
+                                    onClick = { currentScreen = AppScreen.HOME },
+                                    modifier = Modifier.testTag("btn_back_to_home_from_extra"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back to ASHA Reports",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            },
                             title = {
                                 Column {
                                     Text(
-                                        text = stringResource(R.string.app_name),
-                                        style = MaterialTheme.typography.titleLarge,
+                                        text = "2. Extra Money (वाढीव मानधन)",
+                                        style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
-                                    activeReport?.let { rep ->
+                                    extraMoneyReport?.let { rep ->
                                         Text(
-                                            text = rep.displayTitle,
+                                            text = "${rep.monthName} ${rep.year} • प्रा. आ. केंद्र ${rep.phcName}",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontFamily = DevanagariFontFamily,
-                                            color = MedicalCyanPrimary,
+                                            color = MaterialTheme.colorScheme.primary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -205,195 +276,290 @@ fun MonthlyReportApp(viewModel: ReportViewModel) {
                             },
                             actions = {
                                 IconButton(
-                                    onClick = { showReportSwitcher = true },
-                                    modifier = Modifier.testTag("topbar_switch_report_button"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.CalendarMonth,
-                                        contentDescription = stringResource(R.string.cd_switch_report),
-                                        tint = Color.White,
-                                    )
-                                }
-                                IconButton(
                                     onClick = { showSettingsSheet = true },
-                                    modifier = Modifier.testTag("topbar_settings_button"),
+                                    modifier = Modifier.testTag("topbar_extra_settings_button"),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Settings,
                                         contentDescription = stringResource(R.string.cd_settings),
-                                        tint = Color.White,
+                                        tint = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             },
                         )
+                    },
+                ) { innerPadding ->
+                    ExtraMoneyTabScreen(
+                        report = extraMoneyReport,
+                        records = extraMoneyRecords,
+                        pdfPreviewState = extraMoneyPdfPreviewState,
+                        lastDownload = extraMoneyLastDownload,
+                        isExporting = isExtraMoneyExporting,
+                        onUpdateRecord = viewModel::updateExtraRecord,
+                        onSetRecordPreset = viewModel::setExtraRecordPreset,
+                        onUpdateHeader = viewModel::updateExtraReportHeader,
+                        onApplyPresetAll = viewModel::applyExtraPresetToAll,
+                        onSetAllExtraHonorarium = viewModel::setAllAdditionalHonorarium,
+                        onResetToPdfBaseline = viewModel::resetExtraMoneyToPdfBaseline,
+                        onAddWorker = viewModel::addExtraWorker,
+                        onDeleteWorker = viewModel::deleteExtraWorker,
+                        onRefreshPreview = viewModel::refreshExtraMoneyPdfPreview,
+                        onDownloadPdf = { viewModel.downloadExtraMoneyPdf() },
+                        onSharePdf = shareExtraMoneyPdfAction,
+                        onOpenPdf = openExtraMoneyPdfAction,
+                        onPrintPdf = printExtraMoneyPdfAction,
+                        onDismissDownloadBanner = viewModel::clearExtraMoneyDownloadBanner,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                    )
+                }
+            }
 
-                        // Single-Page 3-Tab Header (Tab 1: Monthly Report holds the entire app)
-                        PrimaryTabRow(
-                            selectedTabIndex = selectedMainTab.ordinal,
-                            containerColor = MedicalNavySurface,
-                            contentColor = MedicalCyanPrimary,
-                            indicator = {
-                                TabRowDefaults.PrimaryIndicator(
-                                    modifier = Modifier.tabIndicatorOffset(selectedMainTab.ordinal),
-                                    color = MedicalCyanPrimary,
-                                )
-                            },
-                        ) {
-                            MainPageTab.entries.forEach { tab ->
-                                val isSelected = selectedMainTab == tab
-                                Tab(
-                                    selected = isSelected,
-                                    onClick = { selectedMainTab = tab },
-                                    modifier = Modifier.testTag("main_tab_${tab.name.lowercase()}"),
-                                    text = {
-                                        Text(
-                                            text = tab.title,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) MedicalCyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    },
-                                )
-                            }
-                        }
-                    }
-                },
-                floatingActionButton = {
-                    if (selectedMainTab == MainPageTab.MONTHLY_REPORT && activeSection == AppTab.REFILL) {
-                        FloatingActionButton(
-                            onClick = { showAddWorkerDialog = true },
-                            containerColor = MedicalCyanPrimary,
-                            contentColor = MedicalCyanOnPrimary,
-                            modifier = Modifier.testTag("fab_add_worker"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = stringResource(R.string.cd_add_worker),
-                            )
-                        }
-                    }
-                },
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                ) {
-                    when (selectedMainTab) {
-                        MainPageTab.MONTHLY_REPORT -> {
-                            if (isExpanded) {
-                                Row(modifier = Modifier.fillMaxSize()) {
-                                    MonthlyReportHubScreen(
-                                        report = activeReport,
-                                        workers = workers,
-                                        activeSection = activeSection,
-                                        selectedWorkerId = selectedWorker?.id,
-                                        searchQuery = searchQuery,
-                                        pdfPreviewState = pdfPreviewState,
-                                        lastDownload = lastDownload,
-                                        isExporting = isExporting,
-                                        onSelectSection = viewModel::selectTab,
-                                        onSearchChange = viewModel::setSearchQuery,
-                                        onSelectWorker = viewModel::openWorkerEditor,
-                                        onStartWizard = {
-                                            workers.firstOrNull()?.let { viewModel.openWorkerEditor(it.id) }
-                                        },
-                                        onKeepOnlyFixedClick = viewModel::applyStandardFixedToAll,
-                                        onOpenReportSwitcher = { showReportSwitcher = true },
-                                        onOpenBulkTools = { showBulkToolsSheet = true },
-                                        onAddWorkerClick = { showAddWorkerDialog = true },
-                                        onUpdateCell = viewModel::updateWorkerField,
-                                        onRefreshPreview = viewModel::refreshPdfPreview,
-                                        onDownloadPdf = { viewModel.downloadPdf() },
-                                        onSharePdf = sharePdfAction,
-                                        onOpenPdf = openPdfAction,
-                                        onPrintPdf = printPdfAction,
-                                        onSaveHeader = viewModel::updateReportHeader,
-                                        onDismissDownloadBanner = viewModel::clearDownloadBanner,
-                                        modifier = Modifier.width(420.dp),
-                                    )
-                                    VerticalDivider(color = MaterialTheme.colorScheme.outline)
-                                    val detailWorker = selectedWorker ?: workers.firstOrNull()
-                                    if (detailWorker != null) {
-                                        val idx = workers.indexOfFirst { it.id == detailWorker.id }.coerceAtLeast(0)
-                                        GuidedWizardScreen(
-                                            worker = detailWorker,
-                                            workerIndex = idx,
-                                            totalWorkers = workers.size,
-                                            onBack = { viewModel.openWorkerEditor(null) },
-                                            onPreviousWorker = { viewModel.navigateWorkerRelative(-1) },
-                                            onNextWorker = { viewModel.navigateWorkerRelative(1) },
-                                            onUpdateWorker = viewModel::updateWorker,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    } else {
-                                        Surface(
-                                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                                            color = MaterialTheme.colorScheme.background,
+            AppScreen.MONTHLY_REPORT -> {
+                BackHandler { currentScreen = AppScreen.HOME }
+
+                if (!isExpanded && selectedWorker != null) {
+                    val worker = selectedWorker!!
+                    val workerIdx = workers.indexOfFirst { it.id == worker.id }.coerceAtLeast(0)
+                    GuidedWizardScreen(
+                        worker = worker,
+                        workerIndex = workerIdx,
+                        totalWorkers = workers.size,
+                        onBack = { viewModel.openWorkerEditor(null) },
+                        onPreviousWorker = { viewModel.navigateWorkerRelative(-1) },
+                        onNextWorker = { viewModel.navigateWorkerRelative(1) },
+                        onUpdateWorker = { viewModel.updateWorker(it) },
+                    )
+                } else {
+                    Scaffold(
+                        contentWindowInsets = WindowInsets.safeDrawing,
+                        containerColor = MaterialTheme.colorScheme.background,
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                        topBar = {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                TopAppBar(
+                                    colors = TopAppBarDefaults.topAppBarColors(
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                    ),
+                                    navigationIcon = {
+                                        IconButton(
+                                            onClick = { currentScreen = AppScreen.HOME },
+                                            modifier = Modifier.testTag("btn_back_to_home_from_monthly"),
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Text("Select an ASHA worker to refill data")
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                                contentDescription = "Back to ASHA Reports",
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    },
+                                    title = {
+                                        Column {
+                                            Text(
+                                                text = "1. Monthly Report (मासिक अहवाल)",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                            activeReport?.let { rep ->
+                                                Text(
+                                                    text = rep.displayTitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontFamily = DevanagariFontFamily,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
                                             }
                                         }
+                                    },
+                                    actions = {
+                                        IconButton(
+                                            onClick = { showReportSwitcher = true },
+                                            modifier = Modifier.testTag("topbar_switch_report_button"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.CalendarMonth,
+                                                contentDescription = stringResource(R.string.cd_switch_report),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { showSettingsSheet = true },
+                                            modifier = Modifier.testTag("topbar_settings_button"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Settings,
+                                                contentDescription = stringResource(R.string.cd_settings),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    },
+                                )
+
+                                PrimaryTabRow(
+                                    selectedTabIndex = selectedMainTab.ordinal,
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    contentColor = MaterialTheme.colorScheme.primary,
+                                ) {
+                                    MainPageTab.entries.forEach { tab ->
+                                        val isSelected = selectedMainTab == tab
+                                        Tab(
+                                            selected = isSelected,
+                                            onClick = { selectedMainTab = tab },
+                                            modifier = Modifier.testTag("main_tab_${tab.name.lowercase()}"),
+                                            text = {
+                                                Text(
+                                                    text = tab.title,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            },
+                                        )
                                     }
                                 }
-                            } else {
-                                MonthlyReportHubScreen(
-                                    report = activeReport,
-                                    workers = workers,
-                                    activeSection = activeSection,
-                                    selectedWorkerId = null,
-                                    searchQuery = searchQuery,
-                                    pdfPreviewState = pdfPreviewState,
-                                    lastDownload = lastDownload,
-                                    isExporting = isExporting,
-                                    onSelectSection = viewModel::selectTab,
-                                    onSearchChange = viewModel::setSearchQuery,
-                                    onSelectWorker = viewModel::openWorkerEditor,
-                                    onStartWizard = {
-                                        workers.firstOrNull()?.let { viewModel.openWorkerEditor(it.id) }
-                                    },
-                                    onKeepOnlyFixedClick = viewModel::applyStandardFixedToAll,
-                                    onOpenReportSwitcher = { showReportSwitcher = true },
-                                    onOpenBulkTools = { showBulkToolsSheet = true },
-                                    onAddWorkerClick = { showAddWorkerDialog = true },
-                                    onUpdateCell = viewModel::updateWorkerField,
-                                    onRefreshPreview = viewModel::refreshPdfPreview,
-                                    onDownloadPdf = { viewModel.downloadPdf() },
-                                    onSharePdf = sharePdfAction,
-                                    onOpenPdf = openPdfAction,
-                                    onPrintPdf = printPdfAction,
-                                    onSaveHeader = viewModel::updateReportHeader,
-                                    onDismissDownloadBanner = viewModel::clearDownloadBanner,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
                             }
-                        }
+                        },
+                        floatingActionButton = {
+                            if (selectedMainTab == MainPageTab.MONTHLY_REPORT && activeSection == AppTab.REFILL) {
+                                FloatingActionButton(
+                                    onClick = { showAddWorkerDialog = true },
+                                    containerColor = MedicalCyanPrimary,
+                                    contentColor = MedicalCyanOnPrimary,
+                                    modifier = Modifier.testTag("fab_add_worker"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Add,
+                                        contentDescription = stringResource(R.string.cd_add_worker),
+                                    )
+                                }
+                            }
+                        },
+                    ) { innerPadding ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding),
+                        ) {
+                            when (selectedMainTab) {
+                                MainPageTab.MONTHLY_REPORT -> {
+                                    if (isExpanded) {
+                                        Row(modifier = Modifier.fillMaxSize()) {
+                                            MonthlyReportHubScreen(
+                                                report = activeReport,
+                                                workers = workers,
+                                                activeSection = activeSection,
+                                                selectedWorkerId = selectedWorker?.id,
+                                                searchQuery = searchQuery,
+                                                pdfPreviewState = pdfPreviewState,
+                                                lastDownload = lastDownload,
+                                                isExporting = isExporting,
+                                                onSelectSection = viewModel::selectTab,
+                                                onSearchChange = viewModel::setSearchQuery,
+                                                onSelectWorker = viewModel::openWorkerEditor,
+                                                onStartWizard = {
+                                                    workers.firstOrNull()?.let { viewModel.openWorkerEditor(it.id) }
+                                                },
+                                                onKeepOnlyFixedClick = viewModel::applyStandardFixedToAll,
+                                                onOpenReportSwitcher = { showReportSwitcher = true },
+                                                onOpenBulkTools = { showBulkToolsSheet = true },
+                                                onAddWorkerClick = { showAddWorkerDialog = true },
+                                                onUpdateCell = viewModel::updateWorkerField,
+                                                onRefreshPreview = viewModel::refreshPdfPreview,
+                                                onDownloadPdf = { viewModel.downloadPdf() },
+                                                onSharePdf = sharePdfAction,
+                                                onOpenPdf = openPdfAction,
+                                                onPrintPdf = printPdfAction,
+                                                onSaveHeader = viewModel::updateReportHeader,
+                                                onDismissDownloadBanner = viewModel::clearDownloadBanner,
+                                                modifier = Modifier.width(420.dp),
+                                            )
+                                            VerticalDivider(color = MaterialTheme.colorScheme.outline)
+                                            val detailWorker = selectedWorker ?: workers.firstOrNull()
+                                            if (detailWorker != null) {
+                                                val idx = workers.indexOfFirst { it.id == detailWorker.id }.coerceAtLeast(0)
+                                                GuidedWizardScreen(
+                                                    worker = detailWorker,
+                                                    workerIndex = idx,
+                                                    totalWorkers = workers.size,
+                                                    onBack = { viewModel.openWorkerEditor(null) },
+                                                    onPreviousWorker = { viewModel.navigateWorkerRelative(-1) },
+                                                    onNextWorker = { viewModel.navigateWorkerRelative(1) },
+                                                    onUpdateWorker = viewModel::updateWorker,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            } else {
+                                                Surface(
+                                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                                    color = MaterialTheme.colorScheme.background,
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Text("Select an ASHA worker to refill data")
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        MonthlyReportHubScreen(
+                                            report = activeReport,
+                                            workers = workers,
+                                            activeSection = activeSection,
+                                            selectedWorkerId = null,
+                                            searchQuery = searchQuery,
+                                            pdfPreviewState = pdfPreviewState,
+                                            lastDownload = lastDownload,
+                                            isExporting = isExporting,
+                                            onSelectSection = viewModel::selectTab,
+                                            onSearchChange = viewModel::setSearchQuery,
+                                            onSelectWorker = viewModel::openWorkerEditor,
+                                            onStartWizard = {
+                                                workers.firstOrNull()?.let { viewModel.openWorkerEditor(it.id) }
+                                            },
+                                            onKeepOnlyFixedClick = viewModel::applyStandardFixedToAll,
+                                            onOpenReportSwitcher = { showReportSwitcher = true },
+                                            onOpenBulkTools = { showBulkToolsSheet = true },
+                                            onAddWorkerClick = { showAddWorkerDialog = true },
+                                            onUpdateCell = viewModel::updateWorkerField,
+                                            onRefreshPreview = viewModel::refreshPdfPreview,
+                                            onDownloadPdf = { viewModel.downloadPdf() },
+                                            onSharePdf = sharePdfAction,
+                                            onOpenPdf = openPdfAction,
+                                            onPrintPdf = printPdfAction,
+                                            onSaveHeader = viewModel::updateReportHeader,
+                                            onDismissDownloadBanner = viewModel::clearDownloadBanner,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                }
 
-                        MainPageTab.SAVED_SHEETS -> {
-                            SavedReportsTabScreen(
-                                reports = reports,
-                                activeReportId = activeReport?.id,
-                                onSelectAndOpenReport = { reportId ->
-                                    viewModel.selectReport(reportId)
-                                    selectedMainTab = MainPageTab.MONTHLY_REPORT
-                                },
-                                onCreateNewMonth = { showNewMonthDialog = true },
-                                onDeleteReport = viewModel::deleteReport,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
+                                MainPageTab.SAVED_SHEETS -> {
+                                    SavedReportsTabScreen(
+                                        reports = reports,
+                                        activeReportId = activeReport?.id,
+                                        onSelectAndOpenReport = { reportId ->
+                                            viewModel.selectReport(reportId)
+                                            selectedMainTab = MainPageTab.MONTHLY_REPORT
+                                        },
+                                        onCreateNewMonth = { showNewMonthDialog = true },
+                                        onDeleteReport = viewModel::deleteReport,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
 
-                        MainPageTab.RATES_SETUP -> {
-                            RatesAndSetupTabScreen(
-                                report = activeReport,
-                                onSaveHeader = viewModel::updateReportHeader,
-                                onKeepOnlyFixedAll = viewModel::applyStandardFixedToAll,
-                                onRestoreSample = viewModel::restoreDefaultSample,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                                MainPageTab.RATES_SETUP -> {
+                                    RatesAndSetupTabScreen(
+                                        report = activeReport,
+                                        onSaveHeader = viewModel::updateReportHeader,
+                                        onKeepOnlyFixedAll = viewModel::applyStandardFixedToAll,
+                                        onRestoreSample = viewModel::restoreDefaultSample,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -451,6 +617,8 @@ fun MonthlyReportApp(viewModel: ReportViewModel) {
             activeReport = activeReport,
             workerCount = workers.size,
             grandTotal = workers.sumOf { it.totalIncentive },
+            currentThemeMode = currentThemeMode,
+            onThemeModeChange = onThemeModeChange,
             onDismiss = { showSettingsSheet = false },
             onSaveHeader = viewModel::updateReportHeader,
             onKeepOnlyFixedAll = viewModel::applyStandardFixedToAll,

@@ -19,9 +19,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Restore
@@ -38,6 +41,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,6 +64,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.IncentiveReportEntity
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.DevanagariFontFamily
 import com.example.ui.theme.MedicalCyanOnPrimary
 import com.example.ui.theme.MedicalCyanPrimary
@@ -72,6 +79,8 @@ fun SettingsSheet(
     activeReport: IncentiveReportEntity?,
     workerCount: Int,
     grandTotal: Int,
+    currentThemeMode: AppThemeMode,
+    onThemeModeChange: (AppThemeMode) -> Unit,
     onDismiss: () -> Unit,
     onSaveHeader: (IncentiveReportEntity) -> Unit,
     onKeepOnlyFixedAll: () -> Unit,
@@ -85,7 +94,7 @@ fun SettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MedicalNavySurface,
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
@@ -104,14 +113,14 @@ fun SettingsSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = CircleShape,
-                        color = MedicalCyanPrimary.copy(alpha = 0.16f),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                         modifier = Modifier.size(38.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Filled.Settings,
                                 contentDescription = null,
-                                tint = MedicalCyanPrimary,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -121,15 +130,109 @@ fun SettingsSheet(
                         text = "Settings & Configuration",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = stringResource(R.string.action_close),
-                        tint = Color.White,
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
+                }
+            }
+
+            // Section 0: Appearance & Theme
+            SettingsSectionHeader(title = "APPEARANCE & THEME")
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = when (currentThemeMode) {
+                                        AppThemeMode.DARK -> Icons.Filled.DarkMode
+                                        AppThemeMode.LIGHT -> Icons.Filled.LightMode
+                                        AppThemeMode.SYSTEM -> Icons.Filled.Palette
+                                    },
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Theme: ${currentThemeMode.title}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = currentThemeMode.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    // SingleChoiceSegmentedButtonRow for 1-tap switching between Dark, Light, System
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_theme_segmented_row"),
+                    ) {
+                        AppThemeMode.entries.forEachIndexed { index, mode ->
+                            val isSelected = currentThemeMode == mode
+                            SegmentedButton(
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = AppThemeMode.entries.size),
+                                onClick = { onThemeModeChange(mode) },
+                                selected = isSelected,
+                                modifier = Modifier.testTag("theme_button_${mode.name.lowercase()}"),
+                                colors = SegmentedButtonDefaults.colors(
+                                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                                    inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                                    inactiveContentColor = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                icon = {
+                                    SegmentedButtonDefaults.Icon(active = isSelected) {
+                                        Icon(
+                                            imageVector = when (mode) {
+                                                AppThemeMode.DARK -> Icons.Filled.DarkMode
+                                                AppThemeMode.LIGHT -> Icons.Filled.LightMode
+                                                AppThemeMode.SYSTEM -> Icons.Filled.Palette
+                                            },
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = mode.title,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -137,7 +240,7 @@ fun SettingsSheet(
             SettingsSectionHeader(title = "ACTIVE REPORT & PHC HEADER")
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = MedicalSlateCard,
+                color = MaterialTheme.colorScheme.surfaceVariant,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -155,20 +258,20 @@ fun SettingsSheet(
                                 text = activeReport?.displayTitle ?: "Monthly Sheet",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontFamily = DevanagariFontFamily,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = "$workerCount ASHA workers  •  Total ${formatRupees(grandTotal)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontFamily = MonoNumeralFontFamily,
-                                color = MedicalCyanPrimary,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                         FilledTonalButton(
                             onClick = { showEditHeaderDialog = true },
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MedicalCyanPrimary.copy(alpha = 0.2f),
-                                contentColor = MedicalCyanPrimary,
+                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                contentColor = MaterialTheme.colorScheme.primary,
                             ),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag("settings_edit_header_button"),
@@ -235,7 +338,7 @@ fun SettingsSheet(
             SettingsSectionHeader(title = "PDF EXPORT SPECIFICATION")
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = MedicalSlateCard,
+                color = MaterialTheme.colorScheme.surfaceVariant,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -247,14 +350,14 @@ fun SettingsSheet(
                         Icon(
                             imageVector = Icons.Filled.PictureAsPdf,
                             contentDescription = null,
-                            tint = MedicalCyanPrimary,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Page Format: ISO A4 Landscape (842 x 595 pt)",
+                            text = "Page Format: ISO A4 Landscape & Portrait",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
@@ -276,7 +379,7 @@ fun SettingsSheet(
             SettingsSectionHeader(title = "ABOUT APPLICATION")
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = MedicalSlateCard,
+                color = MaterialTheme.colorScheme.surfaceVariant,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -287,15 +390,15 @@ fun SettingsSheet(
                     Icon(
                         imageVector = Icons.Filled.Info,
                         contentDescription = null,
-                        tint = MedicalCyanPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "Monthly Report  •  Version 1.0",
+                            text = "ASHA Reports  •  Version 1.0",
                             style = MaterialTheme.typography.titleSmall,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
@@ -373,7 +476,7 @@ private fun SettingsActionCard(
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MedicalSlateCard,
+        color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
@@ -403,7 +506,7 @@ private fun SettingsActionCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(

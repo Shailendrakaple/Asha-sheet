@@ -58,7 +58,9 @@ fun SavedReportsTabScreen(
     onDeleteReport: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dateFormatter = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
+    val dateFormatter = androidx.compose.runtime.remember {
+        SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -68,7 +70,7 @@ fun SavedReportsTabScreen(
         item(key = "saved_header_card") {
             Surface(
                 shape = MaterialTheme.shapes.large,
-                color = MedicalSlateCard,
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -79,14 +81,14 @@ fun SavedReportsTabScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = CircleShape,
-                            color = MedicalCyanPrimary.copy(alpha = 0.16f),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                             modifier = Modifier.size(40.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Filled.CalendarMonth,
                                     contentDescription = null,
-                                    tint = MedicalCyanPrimary,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -96,7 +98,7 @@ fun SavedReportsTabScreen(
                             Text(
                                 text = "Monthly Report Archive",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
@@ -131,10 +133,10 @@ fun SavedReportsTabScreen(
             val isActive = report.id == activeReportId
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = if (isActive) MedicalSlateCard else MedicalSlateCard.copy(alpha = 0.78f),
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(
                     width = if (isActive) 1.5.dp else 1.dp,
-                    color = if (isActive) MedicalCyanPrimary else MaterialTheme.colorScheme.outline,
+                    color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -152,7 +154,7 @@ fun SavedReportsTabScreen(
                         color = if (isActive) {
                             MedicalEmeraldSuccess.copy(alpha = 0.18f)
                         } else {
-                            MedicalCyanPrimary.copy(alpha = 0.14f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                         },
                         modifier = Modifier.size(40.dp),
                     ) {
@@ -160,7 +162,7 @@ fun SavedReportsTabScreen(
                             Icon(
                                 imageVector = if (isActive) Icons.Filled.CheckCircle else Icons.Filled.Description,
                                 contentDescription = null,
-                                tint = if (isActive) MedicalEmeraldSuccess else MedicalCyanPrimary,
+                                tint = if (isActive) MedicalEmeraldSuccess else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -175,7 +177,7 @@ fun SavedReportsTabScreen(
                                 text = report.displayTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontFamily = DevanagariFontFamily,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),

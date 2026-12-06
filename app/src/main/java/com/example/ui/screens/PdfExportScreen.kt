@@ -86,12 +86,8 @@ import com.example.pdf.PdfDownloadResult
 import com.example.ui.PdfPreviewState
 import com.example.ui.components.formatRupees
 import com.example.ui.theme.DevanagariFontFamily
-import com.example.ui.theme.MedicalAmberTertiary
-import com.example.ui.theme.MedicalCyanOnPrimary
 import com.example.ui.theme.MedicalCyanPrimary
 import com.example.ui.theme.MedicalEmeraldSuccess
-import com.example.ui.theme.MedicalNavySurface
-import com.example.ui.theme.MedicalSlateCard
 import com.example.ui.theme.MonoNumeralFontFamily
 
 @Composable
@@ -130,7 +126,7 @@ fun PdfExportScreen(
         item(key = "interactive_pdf_viewer") {
             Surface(
                 shape = MaterialTheme.shapes.large,
-                color = MedicalSlateCard,
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -149,13 +145,13 @@ fun PdfExportScreen(
                                 text = report?.displayTitle ?: "ASHA Incentive Report",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontFamily = DevanagariFontFamily,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = "$workerCount Workers  •  Total ${formatRupees(grandTotal)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontFamily = MonoNumeralFontFamily,
-                                color = MedicalCyanPrimary,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -163,7 +159,7 @@ fun PdfExportScreen(
                                 Icon(
                                     Icons.Filled.Refresh,
                                     contentDescription = "Refresh PDF",
-                                    tint = MedicalCyanPrimary,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -171,7 +167,7 @@ fun PdfExportScreen(
                                 Icon(
                                     Icons.Filled.Share,
                                     contentDescription = "Share PDF",
-                                    tint = Color.White,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -179,7 +175,7 @@ fun PdfExportScreen(
                                 Icon(
                                     Icons.Filled.Print,
                                     contentDescription = "Print PDF",
-                                    tint = Color.White,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -196,13 +192,13 @@ fun PdfExportScreen(
                                     .fillMaxWidth()
                                     .aspectRatio(842f / 595f)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(MedicalNavySurface),
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    CircularProgressIndicator(color = MedicalCyanPrimary)
+                                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                                     Text(
                                         text = "Rendering high-res A4 Landscape preview…",
                                         style = MaterialTheme.typography.bodySmall,
@@ -292,10 +288,10 @@ fun PdfExportScreen(
                                             val isCurrentPage = pIdx == selectedPageIndex
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = if (isCurrentPage) MedicalCyanPrimary.copy(alpha = 0.2f) else MedicalNavySurface,
+                                                color = if (isCurrentPage) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
                                                 border = BorderStroke(
                                                     width = if (isCurrentPage) 2.dp else 1.dp,
-                                                    color = if (isCurrentPage) MedicalCyanPrimary else MaterialTheme.colorScheme.outline,
+                                                    color = if (isCurrentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                                                 ),
                                                 modifier = Modifier
                                                     .width(100.dp)
@@ -320,7 +316,7 @@ fun PdfExportScreen(
                                                         text = "Page ${pIdx + 1}",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         fontFamily = MonoNumeralFontFamily,
-                                                        color = if (isCurrentPage) MedicalCyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        color = if (isCurrentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     )
                                                 }
                                             }
@@ -337,8 +333,8 @@ fun PdfExportScreen(
                         enabled = !isExporting && report != null,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MedicalCyanPrimary,
-                            contentColor = MedicalCyanOnPrimary,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -349,7 +345,7 @@ fun PdfExportScreen(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp,
-                                color = MedicalCyanOnPrimary,
+                                color = MaterialTheme.colorScheme.onPrimary,
                             )
                         } else {
                             Icon(
@@ -373,8 +369,8 @@ fun PdfExportScreen(
                             onClick = onOpenPdf,
                             enabled = !isExporting && report != null,
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MedicalNavySurface,
-                                contentColor = Color.White,
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -389,8 +385,8 @@ fun PdfExportScreen(
                             onClick = onSharePdf,
                             enabled = !isExporting && report != null,
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MedicalNavySurface,
-                                contentColor = Color.White,
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -439,14 +435,14 @@ fun PdfExportScreen(
                                     Text(
                                         text = result.savedLocationLabel,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                                 IconButton(onClick = onDismissDownloadBanner) {
                                     Icon(
                                         Icons.Filled.Close,
                                         contentDescription = stringResource(R.string.action_close),
-                                        tint = Color.White,
+                                        tint = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }
@@ -481,7 +477,7 @@ fun PdfExportScreen(
             item(key = "header_editor_section") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
-                    color = MedicalSlateCard,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -497,20 +493,20 @@ fun PdfExportScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Edit,
                                     contentDescription = null,
-                                    tint = MedicalCyanPrimary,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = "Edit Header & Signatures",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                             Text(
                                 text = if (showHeaderEditor) "Hide" else "Show Details",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MedicalCyanPrimary,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
 
@@ -558,10 +554,10 @@ private fun ReportHeaderForm(
             value = orgTitle,
             onValueChange = { orgTitle = it },
             label = { Text(stringResource(R.string.org_title_label)) },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MedicalNavySurface,
-                unfocusedContainerColor = MedicalNavySurface,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             ),
             modifier = Modifier.fillMaxWidth().testTag("header_org_input"),
         )
@@ -570,10 +566,10 @@ private fun ReportHeaderForm(
             value = schemeTitle,
             onValueChange = { schemeTitle = it },
             label = { Text(stringResource(R.string.scheme_title_label)) },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MedicalNavySurface,
-                unfocusedContainerColor = MedicalNavySurface,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -583,10 +579,10 @@ private fun ReportHeaderForm(
                 value = phcName,
                 onValueChange = { phcName = it },
                 label = { Text("PHC Name") },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MedicalNavySurface,
-                    unfocusedContainerColor = MedicalNavySurface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
                 modifier = Modifier.weight(1f).testTag("header_phc_input"),
             )
@@ -594,10 +590,10 @@ private fun ReportHeaderForm(
                 value = monthName,
                 onValueChange = { monthName = it },
                 label = { Text("Month") },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MedicalNavySurface,
-                    unfocusedContainerColor = MedicalNavySurface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
                 modifier = Modifier.weight(0.9f).testTag("header_month_input"),
             )
@@ -607,8 +603,8 @@ private fun ReportHeaderForm(
                 label = { Text("Year") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MedicalNavySurface,
-                    unfocusedContainerColor = MedicalNavySurface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
                 modifier = Modifier.weight(0.7f).testTag("header_year_input"),
             )
@@ -621,10 +617,10 @@ private fun ReportHeaderForm(
                 value = leftTitle,
                 onValueChange = { leftTitle = it },
                 label = { Text(stringResource(R.string.left_signatory_label)) },
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MedicalNavySurface,
-                    unfocusedContainerColor = MedicalNavySurface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
                 modifier = Modifier.weight(1f),
             )
@@ -632,10 +628,10 @@ private fun ReportHeaderForm(
                 value = rightTitle,
                 onValueChange = { rightTitle = it },
                 label = { Text(stringResource(R.string.right_signatory_label)) },
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = DevanagariFontFamily, color = Color.White),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = DevanagariFontFamily, color = MaterialTheme.colorScheme.onSurface),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MedicalNavySurface,
-                    unfocusedContainerColor = MedicalNavySurface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
                 modifier = Modifier.weight(1f),
             )
@@ -658,8 +654,8 @@ private fun ReportHeaderForm(
                 )
             },
             colors = ButtonDefaults.buttonColors(
-                containerColor = MedicalCyanPrimary,
-                contentColor = MedicalCyanOnPrimary,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
             modifier = Modifier
                 .fillMaxWidth()

@@ -155,7 +155,7 @@ object PdfExportManager {
         }
     }
 
-    fun printPdf(context: Context, pdfFile: File, jobName: String) {
+    fun printPdf(context: Context, pdfFile: File, jobName: String, isLandscape: Boolean = true) {
         val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
         val adapter = object : PrintDocumentAdapter() {
             override fun onLayout(
@@ -195,8 +195,75 @@ object PdfExportManager {
             }
         }
         val attrs = PrintAttributes.Builder()
-            .setMediaSize(PrintAttributes.MediaSize.ISO_A4.asLandscape())
+            .setMediaSize(if (isLandscape) PrintAttributes.MediaSize.ISO_A4.asLandscape() else PrintAttributes.MediaSize.ISO_A4.asPortrait())
             .build()
         printManager.print(jobName, adapter, attrs)
+    }
+
+    // --- Extra Money PDF Export ---
+    fun buildExtraMoneyFileName(report: com.example.data.local.ExtraMoneyReportEntity): String {
+        val safeYear = report.year.replace(Regex("[^0-9A-Za-z]"), "").ifEmpty { "2026" }
+        val safeMonth = sanitizeSlug(report.monthName).ifEmpty { "Month" }
+        val safePhc = sanitizeSlug(report.phcName).ifEmpty { "PHC" }
+        return "ASHA_Extra_Money_${safePhc}_${safeMonth}_${safeYear}.pdf"
+    }
+
+    suspend fun generateExtraMoneyPreviewPdf(
+        context: Context,
+        report: com.example.data.local.ExtraMoneyReportEntity,
+        records: List<com.example.data.local.ExtraMoneyRecordEntity>,
+    ): File = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "pdfs").apply { mkdirs() }
+        val outFile = File(dir, buildExtraMoneyFileName(report))
+        ExtraMoneyPdfGenerator.generateToFile(context, report, records, outFile)
+    }
+
+    suspend fun downloadExtraMoneyPdf(
+        context: Context,
+        report: com.example.data.local.ExtraMoneyReportEntity,
+        records: List<com.example.data.local.ExtraMoneyRecordEntity>,
+    ): PdfDownloadResult = withContext(Dispatchers.IO) {
+        val fileName = buildExtraMoneyFileName(report)
+        val cacheCopy = generateExtraMoneyPreviewPdf(context, report, records)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/AshaSheet")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            if (uri != null) {
+                resolver.openOutputStream(uri)?.use { out ->
+                    FileInputStream(cacheCopy).use { input ->
+                        input.copyTo(out)
+                    }
+                }
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                return@withContext PdfDownloadResult(
+                    fileName = fileName,
+                    savedLocationLabel = "Downloads/AshaSheet/$fileName",
+                    shareFile = cacheCopy,
+                    contentUri = uri,
+                )
+            }
+        }
+
+        // API 24-28 fallback
+        val docsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+            ?: File(context.filesDir, "pdfs")
+        docsDir.mkdirs()
+        val destFile = File(docsDir, fileName)
+        cacheCopy.copyTo(destFile, overwrite = true)
+        PdfDownloadResult(
+            fileName = fileName,
+            savedLocationLabel = "Documents/$fileName",
+            shareFile = destFile,
+            contentUri = getShareUri(context, destFile),
+        )
     }
 }

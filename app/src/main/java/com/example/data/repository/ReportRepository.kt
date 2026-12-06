@@ -2,6 +2,8 @@ package com.example.data.repository
 
 import com.example.data.local.AshaWorkerEntity
 import com.example.data.local.DefaultReportSeed
+import com.example.data.local.ExtraMoneyRecordEntity
+import com.example.data.local.ExtraMoneyReportEntity
 import com.example.data.local.IncentiveReportEntity
 import com.example.data.local.ReportDao
 import com.example.data.model.CloneReportMode
@@ -136,5 +138,107 @@ class ReportRepository(private val dao: ReportDao) {
         )
         dao.updateReport(seedReport)
         dao.insertWorkers(DefaultReportSeed.createInitialWorkers(reportId))
+    }
+
+    // --- Extra Money (राज्यशासनाचा वाढीव मोबदला) ---
+    val latestExtraMoneyReport: Flow<ExtraMoneyReportEntity?> = dao.observeLatestExtraMoneyReport()
+
+    fun observeExtraMoneyRecords(reportId: Long): Flow<List<ExtraMoneyRecordEntity>> =
+        dao.observeExtraMoneyRecords(reportId)
+
+    suspend fun ensureExtraMoneySeeded(): Long {
+        val existing = dao.getLatestExtraMoneyReportOnce()
+        if (existing == null) {
+            val reportId = dao.insertExtraMoneyReport(com.example.data.local.ExtraMoneySeed.createInitialReport())
+            dao.insertExtraMoneyRecords(com.example.data.local.ExtraMoneySeed.createInitialRecords(reportId))
+            return reportId
+        }
+        return existing.id
+    }
+
+    suspend fun updateExtraMoneyReport(report: ExtraMoneyReportEntity) {
+        dao.updateExtraMoneyReport(report.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun updateExtraMoneyRecord(record: ExtraMoneyRecordEntity) {
+        dao.updateExtraMoneyRecord(record)
+        dao.getExtraMoneyReportById(record.reportId)?.let { report ->
+            dao.updateExtraMoneyReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun setExtraRecordPreset(recordId: Long, reportId: Long, isFull: Boolean) {
+        val records = dao.getExtraMoneyRecordsOnce(reportId)
+        val target = records.find { it.id == recordId } ?: return
+        dao.updateExtraMoneyRecord(target.withPreset(isFull))
+        dao.getExtraMoneyReportById(reportId)?.let { report ->
+            dao.updateExtraMoneyReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun applyExtraPresetToAll(reportId: Long, isFull: Boolean) {
+        val records = dao.getExtraMoneyRecordsOnce(reportId)
+        val updated = records.map { it.withPreset(isFull) }
+        dao.updateExtraMoneyRecords(updated)
+        dao.getExtraMoneyReportById(reportId)?.let { report ->
+            dao.updateExtraMoneyReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun setAllAdditionalHonorarium(reportId: Long, amount: Int) {
+        val records = dao.getExtraMoneyRecordsOnce(reportId)
+        val updated = records.map { it.withAdditional(amount) }
+        dao.updateExtraMoneyRecords(updated)
+        dao.getExtraMoneyReportById(reportId)?.let { report ->
+            dao.updateExtraMoneyReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun resetExtraMoneyToPdfBaseline(reportId: Long) {
+        dao.deleteAllExtraMoneyRecordsForReport(reportId)
+        dao.insertExtraMoneyRecords(com.example.data.local.ExtraMoneySeed.createInitialRecords(reportId))
+        dao.getExtraMoneyReportById(reportId)?.let { report ->
+            dao.updateExtraMoneyReport(
+                report.copy(
+                    phcName = "शेंदुरवांदा",
+                    monthName = "सप्टेंबर",
+                    year = "2026",
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
+
+    suspend fun addExtraMoneyWorker(reportId: Long, name: String, isFull: Boolean): Long {
+        val records = dao.getExtraMoneyRecordsOnce(reportId)
+        val nextSr = (records.maxOfOrNull { it.serialNo } ?: 0) + 1
+        val record = ExtraMoneyRecordEntity(
+            reportId = reportId,
+            serialNo = nextSr,
+            ashaName = name.trim(),
+            infoReportAmount = 3050,
+            vhncMeetingAmount = 525,
+            vhndAmount = if (isFull) 600 else 0,
+            phcMeetingAmount = 325,
+            covidDutyAmount = 500,
+            additionalHonorarium = 5000,
+        )
+        val id = dao.insertExtraMoneyRecord(record)
+        dao.getExtraMoneyReportById(reportId)?.let { report ->
+            dao.updateExtraMoneyReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+        return id
+    }
+
+    suspend fun deleteExtraMoneyWorker(recordId: Long, reportId: Long) {
+        dao.deleteExtraMoneyRecordById(recordId)
+        val remaining = dao.getExtraMoneyRecordsOnce(reportId)
+        val renumbered = remaining.mapIndexed { idx, item -> item.copy(serialNo = idx + 1) }
+        if (renumbered.isNotEmpty()) {
+            dao.updateExtraMoneyRecords(renumbered)
+        }
+        dao.getExtraMoneyReportById(reportId)?.let { report ->
+            dao.updateExtraMoneyReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
     }
 }
