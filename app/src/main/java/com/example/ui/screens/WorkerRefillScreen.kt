@@ -248,7 +248,7 @@ fun WorkerRefillScreen(
                                     onUpdateWorker(worker.copy(ashaName = updated))
                                 }
                             },
-                            label = { Text("ASHA Name (आशा स्वंयसेविका नाव)") },
+                            label = { Text("ASHA Worker Name") },
                             singleLine = true,
                             textStyle = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = DevanagariFontFamily,

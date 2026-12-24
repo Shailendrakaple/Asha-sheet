@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,31 +30,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,7 +84,6 @@ import com.example.pdf.PdfDownloadResult
 import com.example.ui.PdfPreviewState
 import com.example.ui.components.formatRupees
 import com.example.ui.theme.DevanagariFontFamily
-import com.example.ui.theme.MedicalCyanPrimary
 import com.example.ui.theme.MedicalEmeraldSuccess
 import com.example.ui.theme.MonoNumeralFontFamily
 
@@ -154,31 +151,13 @@ fun PdfExportScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(onClick = onRefreshPreview, modifier = Modifier.size(36.dp)) {
-                                Icon(
-                                    Icons.Filled.Refresh,
-                                    contentDescription = "Refresh PDF",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            IconButton(onClick = onSharePdf, modifier = Modifier.size(36.dp)) {
-                                Icon(
-                                    Icons.Filled.Share,
-                                    contentDescription = "Share PDF",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            IconButton(onClick = onPrintPdf, modifier = Modifier.size(36.dp)) {
-                                Icon(
-                                    Icons.Filled.Print,
-                                    contentDescription = "Print PDF",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                        IconButton(onClick = onRefreshPreview) {
+                            Icon(
+                                Icons.Filled.Refresh,
+                                contentDescription = "Refresh PDF",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
                         }
                     }
 
@@ -236,7 +215,7 @@ fun PdfExportScreen(
                                         .aspectRatio(842f / 595f)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(Color.White)
-                                        .border(BorderStroke(1.dp, MedicalCyanPrimary.copy(alpha = 0.5f)), RoundedCornerShape(12.dp))
+                                        .border(BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)), RoundedCornerShape(12.dp))
                                         .clickable { zoomBitmap = activePageBitmap }
                                         .testTag("pdf_main_preview_canvas"),
                                 ) {
@@ -372,14 +351,15 @@ fun PdfExportScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("open_pdf_button"),
                         ) {
-                            Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Open")
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Open", maxLines = 1)
                         }
                         FilledTonalButton(
                             onClick = onSharePdf,
@@ -388,14 +368,32 @@ fun PdfExportScreen(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("share_pdf_button"),
                         ) {
                             Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Share")
+                            Spacer(Modifier.width(4.dp))
+                            Text("Share", maxLines = 1)
+                        }
+                        FilledTonalButton(
+                            onClick = onPrintPdf,
+                            enabled = !isExporting && report != null,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("print_pdf_button"),
+                        ) {
+                            Icon(Icons.Filled.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Print", maxLines = 1)
                         }
                     }
                 }
@@ -414,57 +412,35 @@ fun PdfExportScreen(
                             .fillMaxWidth()
                             .testTag("download_success_banner"),
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Filled.CheckCircle,
-                                    contentDescription = null,
-                                    tint = MedicalEmeraldSuccess,
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = MedicalEmeraldSuccess,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Saved Successfully to Device",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MedicalEmeraldSuccess,
+                                    fontWeight = FontWeight.Bold,
                                 )
-                                Spacer(Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Saved Successfully to Device",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MedicalEmeraldSuccess,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Text(
-                                        text = result.savedLocationLabel,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                                IconButton(onClick = onDismissDownloadBanner) {
-                                    Icon(
-                                        Icons.Filled.Close,
-                                        contentDescription = stringResource(R.string.action_close),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
+                                Text(
+                                    text = result.savedLocationLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = onOpenPdf,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MedicalEmeraldSuccess,
-                                        contentColor = Color.White,
-                                    ),
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.height(38.dp),
-                                ) {
-                                    Text("Open PDF")
-                                }
-                                OutlinedButton(
-                                    onClick = onSharePdf,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.height(38.dp),
-                                ) {
-                                    Text("Share")
-                                }
+                            IconButton(onClick = onDismissDownloadBanner) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.action_close),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
                             }
                         }
                     }
@@ -485,6 +461,7 @@ fun PdfExportScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .clickable { showHeaderEditor = !showHeaderEditor },
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
@@ -659,7 +636,7 @@ private fun ReportHeaderForm(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .heightIn(min = 48.dp)
                 .testTag("save_header_button"),
         ) {
             Text("Update Header & Refresh PDF")
@@ -721,15 +698,17 @@ private fun PdfInteractiveLightbox(
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = Color.Black.copy(alpha = 0.75f),
-                        border = BorderStroke(1.dp, MedicalCyanPrimary.copy(alpha = 0.5f)),
-                        modifier = Modifier.clickable {
-                            scale = 1f
-                            offset = Offset.Zero
-                        },
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable {
+                                scale = 1f
+                                offset = Offset.Zero
+                            },
                     ) {
                         Text(
                             text = "Reset ${(scale * 100).toInt()}%",
-                            color = MedicalCyanPrimary,
+                            color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         )

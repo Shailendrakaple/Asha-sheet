@@ -1,9 +1,13 @@
 package com.example.data.repository
 
 import com.example.data.local.AshaWorkerEntity
+import com.example.data.local.CustomWorkEntity
 import com.example.data.local.DefaultReportSeed
 import com.example.data.local.ExtraMoneyRecordEntity
 import com.example.data.local.ExtraMoneyReportEntity
+import com.example.data.local.HeadwiseRecordEntity
+import com.example.data.local.HeadwiseReportEntity
+import com.example.data.local.HeadwiseReportSeed
 import com.example.data.local.IncentiveReportEntity
 import com.example.data.local.ReportDao
 import com.example.data.model.CloneReportMode
@@ -15,13 +19,14 @@ class ReportRepository(private val dao: ReportDao) {
     fun observeWorkers(reportId: Long): Flow<List<AshaWorkerEntity>> = dao.observeWorkers(reportId)
 
     suspend fun ensureSeeded(): Long {
+        ensureCustomWorksSeeded()
         if (dao.getReportCount() == 0) {
             val reportId = dao.insertReport(DefaultReportSeed.createInitialReport())
             dao.insertWorkers(DefaultReportSeed.createInitialWorkers(reportId))
             return reportId
         } else {
             val allWorkers = dao.getAllWorkers()
-            val resetWorkers = allWorkers.map { it.withFixedOnly() }
+            val resetWorkers = allWorkers.map { it.withAllZero() }
             dao.updateWorkers(resetWorkers)
             return -1L
         }
@@ -140,7 +145,7 @@ class ReportRepository(private val dao: ReportDao) {
         dao.insertWorkers(DefaultReportSeed.createInitialWorkers(reportId))
     }
 
-    // --- Extra Money (राज्यशासनाचा वाढीव मोबदला) ---
+    // --- Extra Money (State Govt Extra Allowance) ---
     val latestExtraMoneyReport: Flow<ExtraMoneyReportEntity?> = dao.observeLatestExtraMoneyReport()
 
     fun observeExtraMoneyRecords(reportId: Long): Flow<List<ExtraMoneyRecordEntity>> =
@@ -152,12 +157,24 @@ class ReportRepository(private val dao: ReportDao) {
             val reportId = dao.insertExtraMoneyReport(com.example.data.local.ExtraMoneySeed.createInitialReport())
             dao.insertExtraMoneyRecords(com.example.data.local.ExtraMoneySeed.createInitialRecords(reportId))
             return reportId
+        } else {
+            val records = dao.getExtraMoneyRecordsOnce(existing.id)
+            val zeroed = records.map { it.withAllZero() }
+            dao.updateExtraMoneyRecords(zeroed)
+            return existing.id
         }
-        return existing.id
     }
 
     suspend fun updateExtraMoneyReport(report: ExtraMoneyReportEntity) {
         dao.updateExtraMoneyReport(report.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun zeroAllExtraMoneyRecords(reportId: Long) {
+        val records = dao.getExtraMoneyRecordsOnce(reportId)
+        dao.updateExtraMoneyRecords(records.map { it.withAllZero() })
+        dao.getExtraMoneyReportById(reportId)?.let { report ->
+            dao.updateExtraMoneyReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
     }
 
     suspend fun updateExtraMoneyRecord(record: ExtraMoneyRecordEntity) {
@@ -196,12 +213,12 @@ class ReportRepository(private val dao: ReportDao) {
 
     suspend fun resetExtraMoneyToPdfBaseline(reportId: Long) {
         dao.deleteAllExtraMoneyRecordsForReport(reportId)
-        dao.insertExtraMoneyRecords(com.example.data.local.ExtraMoneySeed.createInitialRecords(reportId))
+        dao.insertExtraMoneyRecords(com.example.data.local.ExtraMoneySeed.createOfficialBaselineRecords(reportId))
         dao.getExtraMoneyReportById(reportId)?.let { report ->
             dao.updateExtraMoneyReport(
                 report.copy(
-                    phcName = "शेंदुरवांदा",
-                    monthName = "सप्टेंबर",
+                    phcName = "Shendurwada",
+                    monthName = "September",
                     year = "2026",
                     updatedAt = System.currentTimeMillis(),
                 ),
@@ -241,4 +258,213 @@ class ReportRepository(private val dao: ReportDao) {
             dao.updateExtraMoneyReport(report.copy(updatedAt = System.currentTimeMillis()))
         }
     }
+
+    // --- Report 3: Headwise Report (ASHA State Govt Fund Headwise Report) ---
+    val latestHeadwiseReport: Flow<HeadwiseReportEntity?> = dao.observeLatestHeadwiseReport()
+
+    fun observeHeadwiseRecords(reportId: Long): Flow<List<HeadwiseRecordEntity>> =
+        dao.observeHeadwiseRecords(reportId)
+
+    suspend fun ensureHeadwiseReportSeeded(): Long {
+        val existing = dao.getLatestHeadwiseReportOnce()
+        if (existing == null) {
+            val reportId = dao.insertHeadwiseReport(HeadwiseReportSeed.createInitialReport())
+            dao.insertHeadwiseRecords(HeadwiseReportSeed.createInitialRecords(reportId))
+            return reportId
+        } else {
+            val records = dao.getHeadwiseRecordsOnce(existing.id)
+            val zeroed = records.map { it.withAllZero() }
+            dao.updateHeadwiseRecords(zeroed)
+            return existing.id
+        }
+    }
+
+    suspend fun updateHeadwiseReport(report: HeadwiseReportEntity) {
+        dao.updateHeadwiseReport(report.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun zeroAllHeadwiseRecords(reportId: Long) {
+        val records = dao.getHeadwiseRecordsOnce(reportId)
+        dao.updateHeadwiseRecords(records.map { it.withAllZero() })
+        dao.getHeadwiseReportById(reportId)?.let { report ->
+            dao.updateHeadwiseReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun zeroAllMonthlyWorkers(reportId: Long) {
+        val workers = dao.getWorkersOnce(reportId)
+        dao.updateWorkers(workers.map { it.withAllZero() })
+        dao.getReportById(reportId)?.let { report ->
+            dao.updateReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun zeroAllReportsData() {
+        val allReports = dao.getAllReports()
+        allReports.forEach { rep -> zeroAllMonthlyWorkers(rep.id) }
+        dao.getLatestExtraMoneyReportOnce()?.let { zeroAllExtraMoneyRecords(it.id) }
+        dao.getLatestHeadwiseReportOnce()?.let { zeroAllHeadwiseRecords(it.id) }
+    }
+
+    suspend fun updateHeadwiseRecord(record: HeadwiseRecordEntity) {
+        dao.updateHeadwiseRecord(record)
+        dao.getHeadwiseReportById(record.reportId)?.let { report ->
+            dao.updateHeadwiseReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun setHeadwiseRecordPreset(recordId: Long, reportId: Long, isFull: Boolean) {
+        val records = dao.getHeadwiseRecordsOnce(reportId)
+        val target = records.find { it.id == recordId } ?: return
+        dao.updateHeadwiseRecord(target.withPreset(isFull))
+        dao.getHeadwiseReportById(reportId)?.let { report ->
+            dao.updateHeadwiseReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun applyHeadwisePresetToAll(reportId: Long, isFull: Boolean) {
+        val records = dao.getHeadwiseRecordsOnce(reportId)
+        val updated = records.map { it.withPreset(isFull) }
+        dao.updateHeadwiseRecords(updated)
+        dao.getHeadwiseReportById(reportId)?.let { report ->
+            dao.updateHeadwiseReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun resetHeadwiseToPdfBaseline(reportId: Long) {
+        dao.deleteAllHeadwiseRecordsForReport(reportId)
+        dao.insertHeadwiseRecords(HeadwiseReportSeed.createOfficialBaselineRecords(reportId))
+        dao.getHeadwiseReportById(reportId)?.let { report ->
+            dao.updateHeadwiseReport(
+                report.copy(
+                    phcName = "Shendurwada",
+                    talukaName = "Gangapur",
+                    monthName = "November",
+                    year = "2026",
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
+
+    suspend fun addHeadwiseWorker(reportId: Long, name: String, village: String, isFull: Boolean): Long {
+        val records = dao.getHeadwiseRecordsOnce(reportId)
+        val nextSr = (records.maxOfOrNull { it.serialNo } ?: 0) + 1
+        val record = HeadwiseRecordEntity(
+            reportId = reportId,
+            serialNo = nextSr,
+            ashaName = name.trim(),
+            villageName = village.trim(),
+            infoReportAmount = 3050,
+            vhncMeetingAmount = 525,
+            vhndAmount = if (isFull) 600 else 0,
+            phcMeetingAmount = 325,
+            covidDutyAmount = 500,
+            additionalHonorarium = 5000,
+        )
+        val id = dao.insertHeadwiseRecord(record)
+        dao.getHeadwiseReportById(reportId)?.let { report ->
+            dao.updateHeadwiseReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+        return id
+    }
+
+    suspend fun deleteHeadwiseWorker(recordId: Long, reportId: Long) {
+        dao.deleteHeadwiseRecordById(recordId)
+        val remaining = dao.getHeadwiseRecordsOnce(reportId)
+        val renumbered = remaining.mapIndexed { idx, item -> item.copy(serialNo = idx + 1) }
+        if (renumbered.isNotEmpty()) {
+            dao.updateHeadwiseRecords(renumbered)
+        }
+        dao.getHeadwiseReportById(reportId)?.let { report ->
+            dao.updateHeadwiseReport(report.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    // --- Custom Works & Rates ---
+    fun observeCustomWorks(): Flow<List<CustomWorkEntity>> = dao.observeCustomWorks()
+
+    suspend fun ensureCustomWorksSeeded() {
+        val existing = dao.getCustomWorksOnce()
+        if (existing.isEmpty()) {
+            dao.insertCustomWorks(createDefaultCustomWorks())
+        }
+    }
+
+    suspend fun addCustomWork(name: String, rate: Int, category: String, unitLabel: String): Long {
+        return dao.insertCustomWork(
+            CustomWorkEntity(
+                name = name.trim(),
+                rate = rate.coerceAtLeast(0),
+                category = category.trim().ifEmpty { "General" },
+                unitLabel = unitLabel.trim().ifEmpty { "Per Activity" },
+            ),
+        )
+    }
+
+    suspend fun updateCustomWork(work: CustomWorkEntity) {
+        dao.updateCustomWork(work)
+    }
+
+    suspend fun deleteCustomWork(workId: Long) {
+        dao.deleteCustomWorkById(workId)
+    }
+
+    suspend fun resetCustomWorksToDefault() {
+        dao.deleteAllCustomWorks()
+        dao.insertCustomWorks(createDefaultCustomWorks())
+    }
+
+    private fun createDefaultCustomWorks(): List<CustomWorkEntity> = listOf(
+        CustomWorkEntity(
+            name = "Fixed Regular Activity",
+            rate = 2000,
+            category = "Fixed Monthly",
+            unitLabel = "Per Month",
+            isDefault = true,
+        ),
+        CustomWorkEntity(
+            name = "State Govt Extra Allowance",
+            rate = 5000,
+            category = "Special Grant",
+            unitLabel = "Per Month",
+            isDefault = true,
+        ),
+        CustomWorkEntity(
+            name = "Information & Report Compilation (MIS)",
+            rate = 3050,
+            category = "Reporting",
+            unitLabel = "Per Month",
+            isDefault = true,
+        ),
+        CustomWorkEntity(
+            name = "COVID / Field Health Survey Duty",
+            rate = 500,
+            category = "Field Duty",
+            unitLabel = "Per Session",
+            isDefault = true,
+        ),
+        CustomWorkEntity(
+            name = "VHNC Meeting Attendance",
+            rate = 525,
+            category = "Meeting",
+            unitLabel = "Per Meeting",
+            isDefault = true,
+        ),
+        CustomWorkEntity(
+            name = "VHND / UHND Session Attendance",
+            rate = 600,
+            category = "Immunization",
+            unitLabel = "Per Session",
+            isDefault = true,
+        ),
+        CustomWorkEntity(
+            name = "PHC Monthly Review Meeting",
+            rate = 325,
+            category = "Monthly Meeting",
+            unitLabel = "Per Meeting",
+            isDefault = true,
+        ),
+    )
 }
+

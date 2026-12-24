@@ -3,43 +3,58 @@ package com.example.data.local
 object ExtraMoneySeed {
     // 22 ASHA workers from official Shendurwada PHC report EXTRA_MONEY_6c39a5a3.pdf
     val officialAshaList: List<Pair<String, Boolean>> = listOf(
-        "अंजना दादासाहेब मगर" to true,
-        "भाग्यश्री लक्ष्मण रगडे" to true,
-        "छाया रघुनाथ मस्के" to false, // 4400 (vhnd 0)
-        "गीता रेवननाथ जंजाळे" to true,
-        "ज्योती गणेश करडे" to true,
-        "ज्योती योगेश शेंगुळे" to false, // 4400 (vhnd 0)
-        "किरण ज्ञानेश्वर म्हैसमाळे" to true,
-        "लता भानुदास लहाने" to true,
-        "मंगल अशोक गावंडे" to true,
-        "मंगल सोमीनाथ सुकासे" to true,
-        "मनीषा रमेश दुबिले" to false, // 4400 (vhnd 0)
-        "नगीना जाफर पठाण" to true,
-        "पुष्पा बाबासाहेब रोडगे" to true,
-        "रंजना अशोक काळे" to true,
-        "सारिका नारायण काळे" to true,
-        "सत्यवती एकनाथ साळवे" to true,
-        "शारदा अशोक वाघ" to true,
-        "शोभा पांडुरंग भवर" to true,
-        "सोनाली योगेश रोडगे" to false, // 4400 (vhnd 0)
-        "सुनिता सदानंद गायकवाड" to true,
-        "सुरेखा हरिदास शिरसाट" to false, // 4400 (vhnd 0)
-        "सुवर्णा रविराज दुबिले" to true,
+        "Anjana Dadasaheb Magar" to true,
+        "Bhagyashri Laxman Ragade" to true,
+        "Chhaya Raghunath Mhaske" to false, // 4400 (vhnd 0)
+        "Geeta Revanath Janjale" to true,
+        "Jyoti Ganesh Karade" to true,
+        "Jyoti Yogesh Shengule" to false, // 4400 (vhnd 0)
+        "Kiran Dnyaneshwar Mahisamale" to true,
+        "Lata Bhanudas Lahane" to true,
+        "Mangal Ashok Gawande" to true,
+        "Mangal Somnath Sukase" to true,
+        "Manisha Ramesh Dubile" to false, // 4400 (vhnd 0)
+        "Nagina Jafar Pathan" to true,
+        "Pushpa Babasaheb Rodage" to true,
+        "Ranjana Ashok Kale" to true,
+        "Sarika Narayan Kale" to true,
+        "Satyavati Eaknath Salve" to true,
+        "Sharda Ashok Wagh" to true,
+        "Shobha Pandurang Bhavar" to true,
+        "Sonali Yogesh Rodge" to false, // 4400 (vhnd 0)
+        "Sunita Sadanand Gaikwad" to true,
+        "Surekha Haridas Sirsath" to false, // 4400 (vhnd 0)
+        "Suvarna Raviraj Dubile" to true,
     )
 
     fun createInitialReport(): ExtraMoneyReportEntity = ExtraMoneyReportEntity(
-        title = "आशा स्वंयसेवीकाना राज्यशासनाचा वाढीव मोबदला देण्याकरिता अहवाल प्रा. आ. केंद्र.... शेंदुरवांदा..",
-        guidelineSubtitle = "मा.सहसंचालक मुंबई यांचे पत्राच्या मार्गदर्शक सूचनेनुसार",
-        phcName = "शेंदुरवांदा",
-        monthName = "सप्टेंबर",
+        title = "ASHA Volunteer State Govt Extra Allowance Report - PHC Shendurwada",
+        guidelineSubtitle = "As per Joint Director Mumbai letter guidelines",
+        phcName = "Shendurwada",
+        monthName = "September",
         year = "2026",
-        leftSignatoryTitle = "गटप्रवर्तक",
-        leftSignatoryPlace = "प्रा. आ. केंद्र.....................",
-        rightSignatoryTitle = "वैद्यकीय अधिकारी",
-        rightSignatoryPlace = "प्रा. आ. केंद्र.....................",
+        leftSignatoryTitle = "Block Facilitator",
+        leftSignatoryPlace = "PHC Shendurwada",
+        rightSignatoryTitle = "Medical Officer",
+        rightSignatoryPlace = "PHC Shendurwada",
     )
 
     fun createInitialRecords(reportId: Long): List<ExtraMoneyRecordEntity> =
+        officialAshaList.mapIndexed { index, (name, _) ->
+            ExtraMoneyRecordEntity(
+                reportId = reportId,
+                serialNo = index + 1,
+                ashaName = name,
+                infoReportAmount = 0,
+                vhncMeetingAmount = 0,
+                vhndAmount = 0,
+                phcMeetingAmount = 0,
+                covidDutyAmount = 0,
+                additionalHonorarium = 0,
+            )
+        }
+
+    fun createOfficialBaselineRecords(reportId: Long): List<ExtraMoneyRecordEntity> =
         officialAshaList.mapIndexed { index, (name, isFull) ->
             ExtraMoneyRecordEntity(
                 reportId = reportId,

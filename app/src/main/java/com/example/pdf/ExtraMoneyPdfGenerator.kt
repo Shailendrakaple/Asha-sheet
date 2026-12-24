@@ -58,7 +58,7 @@ object ExtraMoneyPdfGenerator {
         records: List<ExtraMoneyRecordEntity>,
         outputStream: OutputStream,
     ) {
-        val devanagariRegular = ResourcesCompat.getFont(context, R.font.noto_sans_devanagari)
+        val devanagariRegular = ResourcesCompat.getFont(context, R.font.inter)
             ?: Typeface.SANS_SERIF
         val devanagariBold = Typeface.create(devanagariRegular, Typeface.BOLD)
 
@@ -117,7 +117,7 @@ object ExtraMoneyPdfGenerator {
         val canvas = page.canvas
 
         // 1. Page Title
-        val titleText = "आशा स्वंयसेवीकाना राज्यशासनाचा वाढीव मोबदला देण्याकरिता अहवाल प्रा. आ. केंद्र.... ${report.phcName}.."
+        val titleText = "ASHA Volunteer State Govt Extra Allowance Report - PHC ${report.phcName}"
         canvas.drawText(titleText, PAGE_WIDTH / 2f, 52f, pageTitlePaint)
 
         // Table coordinates
@@ -156,11 +156,11 @@ object ExtraMoneyPdfGenerator {
         canvas.drawRect(tableLeft, currentY, col1Right, headerBottom, borderPaint)
         canvas.drawRect(col1Right, currentY, col2Right, headerBottom, borderPaint)
 
-        // Draw "अ.क्र." in Col 1
-        canvas.drawText("अ.क्र.", tableLeft + 4f, currentY + (ROW_MONTH_HEIGHT + ROW_FIELD_HEADER_HEIGHT) / 2f + 4f, cellBoldPaint)
+        // Draw "Sr. No." in Col 1
+        canvas.drawText("Sr.No.", tableLeft + 3f, currentY + (ROW_MONTH_HEIGHT + ROW_FIELD_HEADER_HEIGHT) / 2f + 4f, cellBoldPaint)
 
-        // Draw "आशा स्वंयसेविकेचे नाव" in Col 2
-        canvas.drawText("आशा स्वंयसेविकेचे नाव", col1Right + 10f, currentY + (ROW_MONTH_HEIGHT + ROW_FIELD_HEADER_HEIGHT) / 2f + 4f, cellBoldPaint)
+        // Draw "ASHA Volunteer Name" in Col 2
+        canvas.drawText("ASHA Volunteer Name", col1Right + 10f, currentY + (ROW_MONTH_HEIGHT + ROW_FIELD_HEADER_HEIGHT) / 2f + 4f, cellBoldPaint)
 
         // Header Row 3 for Col 3, Col 4, Col 5
         val col4Left = col3Left + COL_BASE_BREAKDOWN_WIDTH
@@ -170,7 +170,7 @@ object ExtraMoneyPdfGenerator {
         canvas.drawRect(col5Left, monthBottom, tableRight, headerBottom, borderPaint)
 
         // Col 3 multi-line header
-        val col3Text = "1) माहिती व अहवालाचे अचूक\nसंकलन व सादरीकरण -3050, 2)\nव्हिएचएनसीची बैठक-525, 3)\nव्हिएचएनडी-600, 4) पिएचसी\nमासिक बैठक-325, 5)कोविड\nकामकाज -500 एकूण 5000/-"
+        val col3Text = "1) Info & Report Compilation\n& Submission - 3050, 2) VHNC\nMeeting - 525, 3) VHND - 600,\n4) PHC Monthly Meeting - 325,\n5) COVID Duty - 500\nTotal 5000/-"
         drawMultiLineInBox(
             canvas = canvas,
             text = col3Text,
@@ -181,26 +181,26 @@ object ExtraMoneyPdfGenerator {
             align = Layout.Alignment.ALIGN_NORMAL,
         )
 
-        // Col 4 header: "अतिरिक्त वाढीव मानधन\n५०००/-"
-        val col4Text = "अतिरिक्त वाढीव मानधन\n५०००/-"
+        // Col 4 header
+        val col4Text = "Additional Extra\nHonorarium\n5000/-"
         drawMultiLineInBox(
             canvas = canvas,
             text = col4Text,
             paint = multiLineHeaderPaint,
             left = col4Left + 4f,
-            top = monthBottom + 20f,
+            top = monthBottom + 16f,
             width = COL_EXTRA_WIDTH - 8f,
             align = Layout.Alignment.ALIGN_CENTER,
         )
 
-        // Col 5 header: "एकूण वाढीव मोबदला\n(Rs.)"
-        val col5Text = "एकूण वाढीव मोबदला\n(Rs.)"
+        // Col 5 header
+        val col5Text = "Total Extra\nAllowance\n(Rs.)"
         drawMultiLineInBox(
             canvas = canvas,
             text = col5Text,
             paint = multiLineHeaderPaint,
             left = col5Left + 4f,
-            top = monthBottom + 20f,
+            top = monthBottom + 16f,
             width = COL_TOTAL_WIDTH - 8f,
             align = Layout.Alignment.ALIGN_CENTER,
         )
@@ -251,7 +251,7 @@ object ExtraMoneyPdfGenerator {
             currentY = rowBottom
         }
 
-        // Total Row (एकूण)
+        // Total Row
         val totalTop = currentY
         val totalBottom = totalTop + TOTAL_ROW_HEIGHT
 
@@ -265,8 +265,8 @@ object ExtraMoneyPdfGenerator {
         val srCountStr = records.size.toString()
         canvas.drawText(srCountStr, tableLeft + (COL_SR_WIDTH / 2f) - (cellBoldPaint.measureText(srCountStr) / 2f), totalTop + 15f, cellBoldPaint)
 
-        // "एकूण" in Col 2
-        canvas.drawText("एकूण", col1Right + 12f, totalTop + 15f, cellBoldPaint)
+        // "Total" in Col 2
+        canvas.drawText("Total", col1Right + 12f, totalTop + 15f, cellBoldPaint)
 
         // Col 3 Total
         val sumBaseStr = sumBase.toString()

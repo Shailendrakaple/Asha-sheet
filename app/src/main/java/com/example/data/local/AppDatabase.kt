@@ -11,8 +11,11 @@ import androidx.room.RoomDatabase
         AshaWorkerEntity::class,
         ExtraMoneyReportEntity::class,
         ExtraMoneyRecordEntity::class,
+        HeadwiseReportEntity::class,
+        HeadwiseRecordEntity::class,
+        CustomWorkEntity::class,
     ],
-    version = 2,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -29,7 +32,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "asha_sheet.db",
                 )
-                    .fallbackToDestructiveMigration()
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build().also { INSTANCE = it }
             }
         }

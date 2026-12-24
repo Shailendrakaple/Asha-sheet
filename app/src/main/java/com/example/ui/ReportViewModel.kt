@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.AshaWorkerEntity
+import com.example.data.local.CustomWorkEntity
 import com.example.data.local.IncentiveReportEntity
 import com.example.data.model.CloneReportMode
 import com.example.data.model.IncentiveField
@@ -89,7 +90,7 @@ class ReportViewModel(
         if (id == null) null else list.firstOrNull { it.id == id }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    // --- Extra Money (राज्यशासनाचा वाढीव मोबदला) State ---
+    // --- Extra Money (State Govt Extra Allowance) State ---
     val extraMoneyReport: StateFlow<com.example.data.local.ExtraMoneyReportEntity?> = repository.latestExtraMoneyReport
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -109,6 +110,45 @@ class ReportViewModel(
     private val _isExtraMoneyExporting = MutableStateFlow(false)
     val isExtraMoneyExporting: StateFlow<Boolean> = _isExtraMoneyExporting.asStateFlow()
 
+    private val _selectedExtraRecordId = MutableStateFlow<Long?>(null)
+    val selectedExtraRecord: StateFlow<com.example.data.local.ExtraMoneyRecordEntity?> = combine(
+        extraMoneyRecords,
+        _selectedExtraRecordId,
+    ) { list, id ->
+        if (id == null) null else list.firstOrNull { it.id == id }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    // --- Report 3: Headwise Report (ASHA State Govt Fund Headwise Report) State ---
+    val headwiseReport: StateFlow<com.example.data.local.HeadwiseReportEntity?> = repository.latestHeadwiseReport
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val headwiseRecords: StateFlow<List<com.example.data.local.HeadwiseRecordEntity>> = headwiseReport
+        .flatMapLatest { report ->
+            if (report == null) flowOf(emptyList<com.example.data.local.HeadwiseRecordEntity>())
+            else repository.observeHeadwiseRecords(report.id)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _headwisePdfPreviewState = MutableStateFlow<PdfPreviewState>(PdfPreviewState.Idle)
+    val headwisePdfPreviewState: StateFlow<PdfPreviewState> = _headwisePdfPreviewState.asStateFlow()
+
+    private val _headwiseLastDownload = MutableStateFlow<PdfDownloadResult?>(null)
+    val headwiseLastDownload: StateFlow<PdfDownloadResult?> = _headwiseLastDownload.asStateFlow()
+
+    private val _isHeadwiseExporting = MutableStateFlow(false)
+    val isHeadwiseExporting: StateFlow<Boolean> = _isHeadwiseExporting.asStateFlow()
+
+    private val _selectedHeadwiseRecordId = MutableStateFlow<Long?>(null)
+    val selectedHeadwiseRecord: StateFlow<com.example.data.local.HeadwiseRecordEntity?> = combine(
+        headwiseRecords,
+        _selectedHeadwiseRecordId,
+    ) { list, id ->
+        if (id == null) null else list.firstOrNull { it.id == id }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val customWorks: StateFlow<List<CustomWorkEntity>> = repository.observeCustomWorks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     init {
         viewModelScope.launch {
             val seededId = repository.ensureSeeded()
@@ -116,8 +156,10 @@ class ReportViewModel(
                 _selectedReportId.value = seededId
             }
             repository.ensureExtraMoneySeeded()
+            repository.ensureHeadwiseReportSeeded()
         }
     }
+
 
     fun selectTab(tab: AppTab) {
         _activeTab.value = tab
@@ -171,6 +213,12 @@ class ReportViewModel(
             viewModelScope.launch {
                 repository.updateExtraMoneyReport(currentExtra.copy(monthName = month, year = year))
                 refreshExtraMoneyPdfPreview()
+            }
+        }
+        headwiseReport.value?.let { currentHeadwise ->
+            viewModelScope.launch {
+                repository.updateHeadwiseReport(currentHeadwise.copy(monthName = month, year = year))
+                refreshHeadwisePdfPreview()
             }
         }
         _statusMessage.value = "Updated period to $month $year"
@@ -332,9 +380,38 @@ class ReportViewModel(
     }
 
     // --- Extra Money Actions ---
+    fun openExtraRecordEditor(recordId: Long?) {
+        _selectedExtraRecordId.value = recordId
+    }
+
+    fun navigateExtraRecordRelative(delta: Int) {
+        val list = extraMoneyRecords.value
+        val currentId = _selectedExtraRecordId.value ?: return
+        val index = list.indexOfFirst { it.id == currentId }
+        if (index == -1 || list.isEmpty()) return
+        val targetIndex = (index + delta).coerceIn(0, list.lastIndex)
+        _selectedExtraRecordId.value = list[targetIndex].id
+    }
+
+    fun saveExtraRecordAndAdvance(updated: com.example.data.local.ExtraMoneyRecordEntity) {
+        val list = extraMoneyRecords.value
+        val currentIndex = list.indexOfFirst { it.id == updated.id }
+        viewModelScope.launch {
+            repository.updateExtraMoneyRecord(updated)
+            refreshExtraMoneyPdfPreview()
+        }
+        if (currentIndex in 0 until list.lastIndex) {
+            _selectedExtraRecordId.value = list[currentIndex + 1].id
+        } else {
+            _selectedExtraRecordId.value = null
+            _statusMessage.value = "Saved ${updated.ashaName}"
+        }
+    }
+
     fun updateExtraRecord(record: com.example.data.local.ExtraMoneyRecordEntity) {
         viewModelScope.launch {
             repository.updateExtraMoneyRecord(record)
+            refreshExtraMoneyPdfPreview()
         }
     }
 
@@ -393,6 +470,9 @@ class ReportViewModel(
     fun deleteExtraWorker(record: com.example.data.local.ExtraMoneyRecordEntity) {
         val reportId = extraMoneyReport.value?.id ?: return
         viewModelScope.launch {
+            if (_selectedExtraRecordId.value == record.id) {
+                _selectedExtraRecordId.value = null
+            }
             repository.deleteExtraMoneyWorker(record.id, reportId)
             _statusMessage.value = "Removed ${record.ashaName}"
             refreshExtraMoneyPdfPreview()
@@ -452,6 +532,218 @@ class ReportViewModel(
 
     fun clearExtraMoneyDownloadBanner() {
         _extraMoneyLastDownload.value = null
+    }
+
+    // --- Report 3: Headwise Report Actions ---
+    fun openHeadwiseRecordEditor(recordId: Long?) {
+        _selectedHeadwiseRecordId.value = recordId
+    }
+
+    fun navigateHeadwiseRecordRelative(delta: Int) {
+        val list = headwiseRecords.value
+        val currentId = _selectedHeadwiseRecordId.value ?: return
+        val index = list.indexOfFirst { it.id == currentId }
+        if (index == -1 || list.isEmpty()) return
+        val targetIndex = (index + delta).coerceIn(0, list.lastIndex)
+        _selectedHeadwiseRecordId.value = list[targetIndex].id
+    }
+
+    fun saveHeadwiseRecordAndAdvance(updated: com.example.data.local.HeadwiseRecordEntity) {
+        val list = headwiseRecords.value
+        val currentIndex = list.indexOfFirst { it.id == updated.id }
+        viewModelScope.launch {
+            repository.updateHeadwiseRecord(updated)
+            refreshHeadwisePdfPreview()
+        }
+        if (currentIndex in 0 until list.lastIndex) {
+            _selectedHeadwiseRecordId.value = list[currentIndex + 1].id
+        } else {
+            _selectedHeadwiseRecordId.value = null
+            _statusMessage.value = "Saved ${updated.ashaName}"
+        }
+    }
+
+    fun updateHeadwiseReportHeader(updated: com.example.data.local.HeadwiseReportEntity) {
+        viewModelScope.launch {
+            repository.updateHeadwiseReport(updated)
+            _statusMessage.value = "Headwise report header updated"
+            refreshHeadwisePdfPreview()
+        }
+    }
+
+    fun updateHeadwiseRecord(record: com.example.data.local.HeadwiseRecordEntity) {
+        viewModelScope.launch {
+            repository.updateHeadwiseRecord(record)
+            refreshHeadwisePdfPreview()
+        }
+    }
+
+    fun setHeadwiseRecordPreset(recordId: Long, isFull: Boolean) {
+        val reportId = headwiseReport.value?.id ?: return
+        viewModelScope.launch {
+            repository.setHeadwiseRecordPreset(recordId, reportId, isFull)
+            refreshHeadwisePdfPreview()
+        }
+    }
+
+    fun applyHeadwisePresetToAll(isFull: Boolean) {
+        val reportId = headwiseReport.value?.id ?: return
+        viewModelScope.launch {
+            repository.applyHeadwisePresetToAll(reportId, isFull)
+            _statusMessage.value = if (isFull) "Set all workers to Full ₹10,000 (VHND ₹600)" else "Set all workers to No-VHND ₹9,400 (VHND 0)"
+            refreshHeadwisePdfPreview()
+        }
+    }
+
+    fun resetHeadwiseToPdfBaseline() {
+        val reportId = headwiseReport.value?.id ?: return
+        viewModelScope.launch {
+            repository.resetHeadwiseToPdfBaseline(reportId)
+            _statusMessage.value = "Reset to official PDF baseline (44 workers, ₹4,34,000 total)"
+            refreshHeadwisePdfPreview()
+        }
+    }
+
+    fun addHeadwiseWorker(name: String, village: String, isFull: Boolean) {
+        val reportId = headwiseReport.value?.id ?: return
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            repository.addHeadwiseWorker(reportId, name, village, isFull)
+            _statusMessage.value = "Added $name to Headwise report"
+            refreshHeadwisePdfPreview()
+        }
+    }
+
+    fun deleteHeadwiseWorker(record: com.example.data.local.HeadwiseRecordEntity) {
+        val reportId = headwiseReport.value?.id ?: return
+        viewModelScope.launch {
+            if (_selectedHeadwiseRecordId.value == record.id) {
+                _selectedHeadwiseRecordId.value = null
+            }
+            repository.deleteHeadwiseWorker(record.id, reportId)
+            _statusMessage.value = "Removed ${record.ashaName}"
+            refreshHeadwisePdfPreview()
+        }
+    }
+
+    fun refreshHeadwisePdfPreview() {
+        val report = headwiseReport.value ?: return
+        val currentRecords = headwiseRecords.value
+        viewModelScope.launch {
+            _headwisePdfPreviewState.value = PdfPreviewState.Generating
+            try {
+                val pdfFile = PdfExportManager.generateHeadwisePreviewPdf(app, report, currentRecords)
+                val bitmaps = PdfExportManager.renderPdfPreviewBitmaps(pdfFile)
+                _headwisePdfPreviewState.value = PdfPreviewState.Ready(pdfFile, bitmaps)
+            } catch (e: Exception) {
+                _headwisePdfPreviewState.value = PdfPreviewState.Error(e.message ?: "Failed to generate Headwise PDF preview")
+            }
+        }
+    }
+
+    fun downloadHeadwisePdf(onReady: ((PdfDownloadResult) -> Unit)? = null) {
+        val report = headwiseReport.value ?: return
+        val currentRecords = headwiseRecords.value
+        viewModelScope.launch {
+            _isHeadwiseExporting.value = true
+            try {
+                val result = PdfExportManager.downloadHeadwisePdf(app, report, currentRecords)
+                _headwiseLastDownload.value = result
+                _statusMessage.value = "Saved PDF: ${result.savedLocationLabel}"
+                val bitmaps = PdfExportManager.renderPdfPreviewBitmaps(result.shareFile)
+                _headwisePdfPreviewState.value = PdfPreviewState.Ready(result.shareFile, bitmaps)
+                onReady?.invoke(result)
+            } catch (e: Exception) {
+                _statusMessage.value = "PDF export failed: ${e.message}"
+            } finally {
+                _isHeadwiseExporting.value = false
+            }
+        }
+    }
+
+    fun prepareHeadwisePdfFileForAction(onFileReady: (File, String) -> Unit) {
+        val report = headwiseReport.value ?: return
+        val currentRecords = headwiseRecords.value
+        viewModelScope.launch {
+            _isHeadwiseExporting.value = true
+            try {
+                val file = PdfExportManager.generateHeadwisePreviewPdf(app, report, currentRecords)
+                onFileReady(file, report.displayTitle)
+            } catch (e: Exception) {
+                _statusMessage.value = "Could not prepare PDF: ${e.message}"
+            } finally {
+                _isHeadwiseExporting.value = false
+            }
+        }
+    }
+
+    fun clearHeadwiseDownloadBanner() {
+        _headwiseLastDownload.value = null
+    }
+
+    fun zeroAllDataAcrossReports() {
+        viewModelScope.launch {
+            repository.zeroAllReportsData()
+            _statusMessage.value = "All reports data zeroed. Bars are now 0% empty."
+            refreshPdfPreview()
+            refreshExtraMoneyPdfPreview()
+            refreshHeadwisePdfPreview()
+        }
+    }
+
+    fun zeroMonthlyReportData() {
+        val reportId = activeReport.value?.id ?: return
+        viewModelScope.launch {
+            repository.zeroAllMonthlyWorkers(reportId)
+            _statusMessage.value = "Monthly Report data zeroed."
+            refreshPdfPreview()
+        }
+    }
+
+    fun zeroExtraMoneyData() {
+        val reportId = extraMoneyReport.value?.id ?: return
+        viewModelScope.launch {
+            repository.zeroAllExtraMoneyRecords(reportId)
+            _statusMessage.value = "Extra Money data zeroed."
+            refreshExtraMoneyPdfPreview()
+        }
+    }
+
+    fun zeroHeadwiseData() {
+        val reportId = headwiseReport.value?.id ?: return
+        viewModelScope.launch {
+            repository.zeroAllHeadwiseRecords(reportId)
+            _statusMessage.value = "Headwise Report data zeroed."
+            refreshHeadwisePdfPreview()
+        }
+    }
+
+    fun addCustomWork(name: String, rate: Int, category: String = "General", unitLabel: String = "Per Activity") {
+        viewModelScope.launch {
+            repository.addCustomWork(name, rate, category, unitLabel)
+            _statusMessage.value = "Work '$name' added with rate ₹$rate."
+        }
+    }
+
+    fun updateCustomWork(work: CustomWorkEntity) {
+        viewModelScope.launch {
+            repository.updateCustomWork(work)
+            _statusMessage.value = "Updated '${work.name}' (₹${work.rate})."
+        }
+    }
+
+    fun deleteCustomWork(workId: Long) {
+        viewModelScope.launch {
+            repository.deleteCustomWork(workId)
+            _statusMessage.value = "Work removed successfully."
+        }
+    }
+
+    fun resetCustomWorksToDefault() {
+        viewModelScope.launch {
+            repository.resetCustomWorksToDefault()
+            _statusMessage.value = "Custom works reset to default list."
+        }
     }
 
     class Factory(

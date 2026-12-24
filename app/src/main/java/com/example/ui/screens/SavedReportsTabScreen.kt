@@ -41,10 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.IncentiveReportEntity
 import com.example.ui.theme.DevanagariFontFamily
-import com.example.ui.theme.MedicalCyanOnPrimary
-import com.example.ui.theme.MedicalCyanPrimary
 import com.example.ui.theme.MedicalEmeraldSuccess
-import com.example.ui.theme.MedicalSlateCard
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -112,8 +109,8 @@ fun SavedReportsTabScreen(
                     Button(
                         onClick = onCreateNewMonth,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MedicalCyanPrimary,
-                            contentColor = MedicalCyanOnPrimary,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier

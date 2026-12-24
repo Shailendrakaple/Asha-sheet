@@ -10,15 +10,15 @@ import com.example.data.model.IncentiveField
 @Entity(tableName = "incentive_reports")
 data class IncentiveReportEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val organizationTitle: String = "राष्ट्रीय आरोग्य अभियान जिल्हा परिषद छ.संभाजीनगर",
-    val schemeTitle: String = "आशा स्वंयसेविका योजना २०२५-२६",
-    val phcName: String = "शेंदूरवादा",
-    val monthName: String = "आक्टोबर",
+    val organizationTitle: String = "National Health Mission, Zilla Parishad Chh. Sambhajinagar",
+    val schemeTitle: String = "ASHA Volunteer Scheme 2025-26",
+    val phcName: String = "Shendurwada",
+    val monthName: String = "October",
     val year: String = "2026",
-    val leftSignatoryTitle: String = "गटप्रवर्तक",
-    val leftSignatoryPlace: String = "प्रा. आ .केंद शेंदूरवादा",
-    val rightSignatoryTitle: String = "वैद्यकीय अधिकारी",
-    val rightSignatoryPlace: String = "प्रा. आ .केंद शेंदूरवादा",
+    val leftSignatoryTitle: String = "Block Facilitator",
+    val leftSignatoryPlace: String = "PHC Shendurwada",
+    val rightSignatoryTitle: String = "Medical Officer",
+    val rightSignatoryPlace: String = "PHC Shendurwada",
     val updatedAt: Long = System.currentTimeMillis(),
 ) {
     val displayTitle: String

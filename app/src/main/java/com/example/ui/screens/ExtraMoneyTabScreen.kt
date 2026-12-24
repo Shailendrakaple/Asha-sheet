@@ -2,7 +2,7 @@ package com.example.ui.screens
 
 import android.content.ActivityNotFoundException
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,16 +28,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
@@ -50,11 +49,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -63,6 +65,8 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,11 +96,7 @@ import com.example.ui.PdfPreviewState
 import com.example.ui.components.formatRupees
 import com.example.ui.theme.DevanagariFontFamily
 import com.example.ui.theme.MedicalAmberTertiary
-import com.example.ui.theme.MedicalCyanOnPrimary
-import com.example.ui.theme.MedicalCyanPrimary
 import com.example.ui.theme.MedicalEmeraldSuccess
-import com.example.ui.theme.MedicalNavySurface
-import com.example.ui.theme.MedicalSlateSurfaceVariant
 import com.example.ui.theme.MonoNumeralFontFamily
 
 private enum class ExtraMoneySubTab(val label: String) {
@@ -112,14 +112,12 @@ fun ExtraMoneyTabScreen(
     pdfPreviewState: PdfPreviewState,
     lastDownload: PdfDownloadResult?,
     isExporting: Boolean,
-    onUpdateRecord: (ExtraMoneyRecordEntity) -> Unit,
-    onSetRecordPreset: (Long, Boolean) -> Unit,
+    onSelectRecord: (Long) -> Unit,
+    onStartSpeedyEntry: () -> Unit,
     onUpdateHeader: (ExtraMoneyReportEntity) -> Unit,
     onApplyPresetAll: (Boolean) -> Unit,
-    onSetAllExtraHonorarium: (Int) -> Unit,
     onResetToPdfBaseline: () -> Unit,
     onAddWorker: (String, Boolean) -> Unit,
-    onDeleteWorker: (ExtraMoneyRecordEntity) -> Unit,
     onRefreshPreview: () -> Unit,
     onDownloadPdf: () -> Unit,
     onSharePdf: () -> Unit,
@@ -134,8 +132,7 @@ fun ExtraMoneyTabScreen(
     var showEditHeaderDialog by remember { mutableStateOf(false) }
     var showAddWorkerDialog by remember { mutableStateOf(false) }
     var showResetConfirmDialog by remember { mutableStateOf(false) }
-    var recordToEditBreakdown by remember { mutableStateOf<ExtraMoneyRecordEntity?>(null) }
-    var recordToDelete by remember { mutableStateOf<ExtraMoneyRecordEntity?>(null) }
+    var showAutoSumBreakdown by remember { mutableStateOf(false) }
 
     val filteredRecords = remember(records, searchQuery) {
         if (searchQuery.isBlank()) records
@@ -198,13 +195,12 @@ fun ExtraMoneyTabScreen(
                     }
                     IconButton(
                         onClick = onDismissDownloadBanner,
-                        modifier = Modifier.size(28.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Close,
                             contentDescription = "Dismiss",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -228,7 +224,7 @@ fun ExtraMoneyTabScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "राज्यशासनाचा वाढीव मोबदला अहवाल",
+                            text = "State Govt Extra Allowance Report",
                             style = MaterialTheme.typography.titleMedium,
                             fontFamily = DevanagariFontFamily,
                             fontWeight = FontWeight.Bold,
@@ -236,7 +232,7 @@ fun ExtraMoneyTabScreen(
                         )
                         report?.let { rep ->
                             Text(
-                                text = "${rep.monthName} ${rep.year} • प्रा. आ. केंद्र ${rep.phcName}",
+                                text = "${rep.monthName} ${rep.year} • PHC ${rep.phcName}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontFamily = DevanagariFontFamily,
                                 color = MaterialTheme.colorScheme.primary,
@@ -330,7 +326,7 @@ fun ExtraMoneyTabScreen(
         when (selectedSubTab) {
             ExtraMoneySubTab.REFILL -> {
                 // Quick Bulk Presets & Search Bar
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -340,16 +336,33 @@ fun ExtraMoneyTabScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Button(
+                            onClick = onStartSpeedyEntry,
+                            enabled = records.isNotEmpty(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            contentPadding = ButtonDefaults.TextButtonContentPadding,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_speedy_entry_extra"),
+                        ) {
+                            Icon(imageVector = Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Speedy Entry", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
                             onClick = { onApplyPresetAll(true) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                                 contentColor = MaterialTheme.colorScheme.primary,
                             ),
                             contentPadding = ButtonDefaults.TextButtonContentPadding,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(36.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
-                            Text("Set All Full (₹5k)", style = MaterialTheme.typography.labelSmall)
+                            Text("All Full (₹10k)", style = MaterialTheme.typography.labelMedium)
                         }
                         Button(
                             onClick = { onApplyPresetAll(false) },
@@ -358,32 +371,20 @@ fun ExtraMoneyTabScreen(
                                 contentColor = MedicalAmberTertiary,
                             ),
                             contentPadding = ButtonDefaults.TextButtonContentPadding,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(36.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
-                            Text("Set All No-VHND (₹4.4k)", style = MaterialTheme.typography.labelSmall)
-                        }
-                        Button(
-                            onClick = { onSetAllExtraHonorarium(5000) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                            contentPadding = ButtonDefaults.TextButtonContentPadding,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(36.dp),
-                        ) {
-                            Text("Extra ₹5,000 All", style = MaterialTheme.typography.labelSmall)
+                            Text("All No-VHND (₹9.4k)", style = MaterialTheme.typography.labelMedium)
                         }
                         OutlinedButton(
                             onClick = { showAddWorkerDialog = true },
                             contentPadding = ButtonDefaults.TextButtonContentPadding,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(36.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Icon(imageVector = Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add ASHA", style = MaterialTheme.typography.labelSmall)
+                            Text("Add ASHA", style = MaterialTheme.typography.labelMedium)
                         }
                     }
 
@@ -395,7 +396,7 @@ fun ExtraMoneyTabScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                             .testTag("search_extra_workers"),
-                        placeholder = { Text("Search ASHA by Marathi name or Sr...", style = MaterialTheme.typography.bodySmall) },
+                        placeholder = { Text("Search ASHA by name or Sr. No...", style = MaterialTheme.typography.bodySmall) },
                         leadingIcon = { Icon(imageVector = Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
@@ -421,12 +422,21 @@ fun ExtraMoneyTabScreen(
                             .padding(horizontal = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        item(key = "extra_money_auto_sum_card") {
+                            ExtraMoneyAutoSumCard(
+                                grandTotal = grandTotal,
+                                totalBase = totalBase,
+                                totalExtra = totalExtra,
+                                filledCount = records.count { it.totalAllowance > 0 },
+                                totalCount = records.size,
+                                onOpenBreakdown = { showAutoSumBreakdown = true },
+                            )
+                        }
+
                         items(filteredRecords, key = { it.id }) { record ->
                             ExtraMoneyWorkerCard(
                                 record = record,
-                                onSelectPreset = { isFull -> onSetRecordPreset(record.id, isFull) },
-                                onEditBreakdown = { recordToEditBreakdown = record },
-                                onDelete = { recordToDelete = record },
+                                onClick = { onSelectRecord(record.id) },
                             )
                         }
                         item {
@@ -440,7 +450,8 @@ fun ExtraMoneyTabScreen(
                 // PDF Preview and Download view
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .weight(1f)
+                        .fillMaxWidth()
                         .padding(12.dp),
                 ) {
                     // Action Buttons Row
@@ -454,17 +465,17 @@ fun ExtraMoneyTabScreen(
                             onClick = onDownloadPdf,
                             enabled = !isExporting,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MedicalCyanPrimary,
-                                contentColor = MedicalCyanOnPrimary,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                             shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1.3f).height(46.dp).testTag("btn_download_extra_pdf"),
+                            modifier = Modifier.weight(1.3f).heightIn(min = 48.dp).testTag("btn_download_extra_pdf"),
                         ) {
                             if (isExporting) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.dp,
-                                    color = MedicalCyanOnPrimary,
+                                    color = MaterialTheme.colorScheme.onPrimary,
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Saving...")
@@ -478,7 +489,7 @@ fun ExtraMoneyTabScreen(
                         OutlinedButton(
                             onClick = onSharePdf,
                             shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f).height(46.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         ) {
                             Icon(imageVector = Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
@@ -488,7 +499,7 @@ fun ExtraMoneyTabScreen(
                         OutlinedButton(
                             onClick = onPrintPdf,
                             shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f).height(46.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         ) {
                             Icon(imageVector = Icons.Filled.Print, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
@@ -497,9 +508,9 @@ fun ExtraMoneyTabScreen(
 
                         IconButton(
                             onClick = onRefreshPreview,
-                            modifier = Modifier.size(46.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
+                            modifier = Modifier.size(48.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
                         ) {
-                            Icon(imageVector = Icons.Filled.Refresh, contentDescription = "Refresh", tint = MedicalCyanPrimary)
+                            Icon(imageVector = Icons.Filled.Refresh, contentDescription = "Refresh", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
 
@@ -633,41 +644,15 @@ fun ExtraMoneyTabScreen(
         )
     }
 
-    // Breakdown Edit Dialog
-    recordToEditBreakdown?.let { record ->
-        EditBreakdownDialog(
-            record = record,
-            onDismiss = { recordToEditBreakdown = null },
-            onSave = { updated ->
-                recordToEditBreakdown = null
-                onUpdateRecord(updated)
-            },
-        )
-    }
-
-    // Delete Worker Confirmation
-    recordToDelete?.let { record ->
-        AlertDialog(
-            onDismissRequest = { recordToDelete = null },
-            title = { Text("Remove ASHA Worker?") },
-            text = { Text("Are you sure you want to remove ${record.ashaName} from the Extra Money report?") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val target = recordToDelete
-                        recordToDelete = null
-                        if (target != null) onDeleteWorker(target)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Text("Remove")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { recordToDelete = null }) {
-                    Text("Cancel")
-                }
-            },
+    if (showAutoSumBreakdown) {
+        ExtraMoneyAutoSumBreakdownSheet(
+            records = records,
+            grandTotal = grandTotal,
+            totalBase = totalBase,
+            totalExtra = totalExtra,
+            fullCount = fullCount,
+            noVhndCount = noVhndCount,
+            onDismiss = { showAutoSumBreakdown = false },
         )
     }
 }
@@ -712,133 +697,58 @@ private fun KpiStatBadge(
 @Composable
 private fun ExtraMoneyWorkerCard(
     record: ExtraMoneyRecordEntity,
-    onSelectPreset: (Boolean) -> Unit,
-    onEditBreakdown: () -> Unit,
-    onDelete: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .testTag("extra_worker_card_${record.id}"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "${record.serialNo}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = MonoNumeralFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = record.ashaName,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = DevanagariFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                // Total Allowance Pill
-                Surface(
-                    color = if (record.totalAllowance >= 10000) MedicalEmeraldSuccess.copy(alpha = 0.16f) else MedicalAmberTertiary.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(8.dp),
-                ) {
-                    Text(
-                        text = "Total: ${formatRupees(record.totalAllowance)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontFamily = MonoNumeralFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = if (record.totalAllowance >= 10000) MedicalEmeraldSuccess else MedicalAmberTertiary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Delete,
-                        contentDescription = "Remove ASHA",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+                Text(
+                    text = "${record.serialNo}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontFamily = MonoNumeralFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Presets and details toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FilterChip(
-                    selected = record.isFullAllowance,
-                    onClick = { onSelectPreset(true) },
-                    label = { Text("Full ₹5,000", style = MaterialTheme.typography.labelSmall) },
-                    leadingIcon = if (record.isFullAllowance) {
-                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
-                    } else null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                        selectedLabelColor = MaterialTheme.colorScheme.primary,
-                    ),
-                    modifier = Modifier.height(32.dp),
-                )
-
-                FilterChip(
-                    selected = record.isNoVhndAllowance,
-                    onClick = { onSelectPreset(false) },
-                    label = { Text("No VHND ₹4,400", style = MaterialTheme.typography.labelSmall) },
-                    leadingIcon = if (record.isNoVhndAllowance) {
-                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
-                    } else null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MedicalAmberTertiary.copy(alpha = 0.2f),
-                        selectedLabelColor = MedicalAmberTertiary,
-                    ),
-                    modifier = Modifier.height(32.dp),
-                )
-
-                OutlinedButton(
-                    onClick = onEditBreakdown,
-                    modifier = Modifier.height(32.dp),
-                    contentPadding = ButtonDefaults.TextButtonContentPadding,
-                ) {
-                    Text("Breakdown", style = MaterialTheme.typography.labelSmall)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Sub-line summary
             Text(
-                text = "Govt Base: ₹${record.baseGovtAllowance} (Info 3050, VHNC 525, VHND ${record.vhndAmount}, PHC 325, Covid 500) + Extra: ₹${record.additionalHonorarium}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = record.ashaName,
+                style = MaterialTheme.typography.titleSmall,
+                fontFamily = DevanagariFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "Open entry",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -872,7 +782,7 @@ private fun EditExtraHeaderDialog(
                 OutlinedTextField(
                     value = phcName,
                     onValueChange = { phcName = it },
-                    label = { Text("PHC Name (प्रा. आ. केंद्र)") },
+                    label = { Text("PHC Name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -883,14 +793,14 @@ private fun EditExtraHeaderDialog(
                     OutlinedTextField(
                         value = monthName,
                         onValueChange = { monthName = it },
-                        label = { Text("Month (महिना)") },
+                        label = { Text("Month") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         value = year,
                         onValueChange = { year = it },
-                        label = { Text("Year (वर्ष)") },
+                        label = { Text("Year") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -933,9 +843,12 @@ private fun EditExtraHeaderDialog(
                         ),
                     )
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MedicalCyanPrimary),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             ) {
-                Text("Save Changes", color = MedicalCyanOnPrimary)
+                Text("Save Changes")
             }
         },
         dismissButton = {
@@ -965,8 +878,8 @@ private fun AddExtraWorkerDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("ASHA Worker Name (मराठीत नाव)") },
-                    placeholder = { Text("उदा. सुवर्णा रविराज दुबिले") },
+                    label = { Text("ASHA Worker Name") },
+                    placeholder = { Text("e.g. Suvarna Raviraj Dubile") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -993,9 +906,12 @@ private fun AddExtraWorkerDialog(
             Button(
                 onClick = { if (name.isNotBlank()) onConfirm(name.trim(), isFull) },
                 enabled = name.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = MedicalCyanPrimary),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             ) {
-                Text("Add", color = MedicalCyanOnPrimary)
+                Text("Add")
             }
         },
         dismissButton = {
@@ -1006,112 +922,228 @@ private fun AddExtraWorkerDialog(
     )
 }
 
+
+
 @Composable
-private fun EditBreakdownDialog(
-    record: ExtraMoneyRecordEntity,
-    onDismiss: () -> Unit,
-    onSave: (ExtraMoneyRecordEntity) -> Unit,
+private fun ExtraMoneyAutoSumCard(
+    grandTotal: Int,
+    totalBase: Int,
+    totalExtra: Int,
+    filledCount: Int,
+    totalCount: Int,
+    onOpenBreakdown: () -> Unit,
 ) {
-    var info by remember { mutableIntStateOf(record.infoReportAmount) }
-    var vhnc by remember { mutableIntStateOf(record.vhncMeetingAmount) }
-    var vhnd by remember { mutableIntStateOf(record.vhndAmount) }
-    var phc by remember { mutableIntStateOf(record.phcMeetingAmount) }
-    var covid by remember { mutableIntStateOf(record.covidDutyAmount) }
-    var extra by remember { mutableIntStateOf(record.additionalHonorarium) }
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, Color(0xFFD97706).copy(alpha = 0.35f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.fillMaxWidth().testTag("extra_money_auto_sum_card"),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFEF3C7)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Calculate,
+                            contentDescription = null,
+                            tint = Color(0xFFD97706),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Live Auto Sum",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "$filledCount/$totalCount filled",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = MonoNumeralFontFamily,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
 
-    val baseSum = info + vhnc + vhnd + phc + covid
-    val totalSum = baseSum + extra
+                FilledTonalButton(
+                    onClick = onOpenBreakdown,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag("btn_extra_money_auto_sum_breakdown"),
+                ) {
+                    Text("Breakdown", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                }
+            }
 
-    AlertDialog(
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = "Base (Col 3): ${formatRupees(totalBase)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = MonoNumeralFontFamily,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "Extra (Col 4): ${formatRupees(totalExtra)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = MonoNumeralFontFamily,
+                        color = Color(0xFFD97706),
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "Total Disbursed (Col 5)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = formatRupees(grandTotal),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontFamily = MonoNumeralFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFD97706),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExtraMoneyAutoSumBreakdownSheet(
+    records: List<ExtraMoneyRecordEntity>,
+    grandTotal: Int,
+    totalBase: Int,
+    totalExtra: Int,
+    fullCount: Int,
+    noVhndCount: Int,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "${record.ashaName} — Amount Breakdown",
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = DevanagariFontFamily,
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFEF3C7)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.Calculate, contentDescription = null, tint = Color(0xFFD97706))
+                    }
+                    Text(
+                        text = "Extra Money Auto Sum",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontFamily = DevanagariFontFamily,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close")
+                }
+            }
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Base Govt Allowance: ₹$baseSum + Extra: ₹$extra = Total: ₹$totalSum",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MedicalCyanPrimary,
+                    text = "Column 3: Base Allowance ($fullCount Full / $noVhndCount No-VHND)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = DevanagariFontFamily,
+                )
+                Text(
+                    text = formatRupees(totalBase),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontFamily = MonoNumeralFontFamily,
                     fontWeight = FontWeight.Bold,
                 )
+            }
 
-                OutlinedTextField(
-                    value = info.toString(),
-                    onValueChange = { info = it.toIntOrNull() ?: 0 },
-                    label = { Text("1. माहिती व अहवाल संकलन (₹3050)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = vhnc.toString(),
-                    onValueChange = { vhnc = it.toIntOrNull() ?: 0 },
-                    label = { Text("2. व्हिएचएनसी बैठक (₹525)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = vhnd.toString(),
-                    onValueChange = { vhnd = it.toIntOrNull() ?: 0 },
-                    label = { Text("3. व्हिएचएनडी (₹600 किंवा 0)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = phc.toString(),
-                    onValueChange = { phc = it.toIntOrNull() ?: 0 },
-                    label = { Text("4. पिएचसी बैठक (₹325)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = covid.toString(),
-                    onValueChange = { covid = it.toIntOrNull() ?: 0 },
-                    label = { Text("5. कोविड / इतर (₹500)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = extra.toString(),
-                    onValueChange = { extra = it.toIntOrNull() ?: 0 },
-                    label = { Text("अतिरिक्त वाढीव मानधन (₹5000)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(
-                        record.copy(
-                            infoReportAmount = info,
-                            vhncMeetingAmount = vhnc,
-                            vhndAmount = vhnd,
-                            phcMeetingAmount = phc,
-                            covidDutyAmount = covid,
-                            additionalHonorarium = extra,
-                        ),
-                    )
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = MedicalCyanPrimary),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Save", color = MedicalCyanOnPrimary)
+                Text(
+                    text = "Column 4: State Govt Additional Extra Fund",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = DevanagariFontFamily,
+                )
+                Text(
+                    text = formatRupees(totalExtra),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontFamily = MonoNumeralFontFamily,
+                    fontWeight = FontWeight.Bold,
+                )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Column 5: Total Disbursable Amount",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontFamily = DevanagariFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFD97706),
+                )
+                Text(
+                    text = formatRupees(grandTotal),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontFamily = MonoNumeralFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFD97706),
+                )
             }
-        },
-    )
+        }
+    }
 }

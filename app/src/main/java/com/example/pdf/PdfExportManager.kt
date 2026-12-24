@@ -266,4 +266,72 @@ object PdfExportManager {
             contentUri = getShareUri(context, destFile),
         )
     }
+
+    // --- Report 3: Headwise Report (ASHA State Govt Fund Headwise Report) ---
+    fun buildHeadwiseFileName(report: com.example.data.local.HeadwiseReportEntity): String {
+        val safeYear = report.year.replace(Regex("[^0-9A-Za-z]"), "").ifEmpty { "2026" }
+        val safeMonth = sanitizeSlug(report.monthName).ifEmpty { "Month" }
+        val safePhc = sanitizeSlug(report.phcName).ifEmpty { "PHC" }
+        return "ASHA_Headwise_Mandhan_${safePhc}_${safeMonth}_${safeYear}.pdf"
+    }
+
+    suspend fun generateHeadwisePreviewPdf(
+        context: Context,
+        report: com.example.data.local.HeadwiseReportEntity,
+        records: List<com.example.data.local.HeadwiseRecordEntity>,
+    ): File = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "pdfs").apply { mkdirs() }
+        val outFile = File(dir, buildHeadwiseFileName(report))
+        HeadwiseReportPdfGenerator.generateToFile(context, report, records, outFile)
+    }
+
+    suspend fun downloadHeadwisePdf(
+        context: Context,
+        report: com.example.data.local.HeadwiseReportEntity,
+        records: List<com.example.data.local.HeadwiseRecordEntity>,
+    ): PdfDownloadResult = withContext(Dispatchers.IO) {
+        val fileName = buildHeadwiseFileName(report)
+        val cacheCopy = generateHeadwisePreviewPdf(context, report, records)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/AshaSheet")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            if (uri != null) {
+                resolver.openOutputStream(uri)?.use { out ->
+                    FileInputStream(cacheCopy).use { input ->
+                        input.copyTo(out)
+                    }
+                }
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                return@withContext PdfDownloadResult(
+                    fileName = fileName,
+                    savedLocationLabel = "Downloads/AshaSheet/$fileName",
+                    shareFile = cacheCopy,
+                    contentUri = uri,
+                )
+            }
+        }
+
+        // API 24-28 fallback
+        val docsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+            ?: File(context.filesDir, "pdfs")
+        docsDir.mkdirs()
+        val destFile = File(docsDir, fileName)
+        cacheCopy.copyTo(destFile, overwrite = true)
+        PdfDownloadResult(
+            fileName = fileName,
+            savedLocationLabel = "Documents/$fileName",
+            shareFile = destFile,
+            contentUri = getShareUri(context, destFile),
+        )
+    }
 }
+

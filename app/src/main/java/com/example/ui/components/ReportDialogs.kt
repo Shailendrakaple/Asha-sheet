@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -79,8 +78,8 @@ fun AddWorkerDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("ASHA Name (Marathi or English)") },
-                    placeholder = { Text("उदा. सुमन प्रकाश जाधव") },
+                    label = { Text("ASHA Worker Name") },
+                    placeholder = { Text("e.g. Suman Prakash Jadhav") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -135,11 +134,11 @@ fun NewMonthReportDialog(
     onDismiss: () -> Unit,
     onCreate: (month: String, year: String, phc: String, mode: CloneReportMode) -> Unit,
 ) {
-    val currentIdx = DefaultReportSeed.marathiMonths.indexOf(currentReport.monthName)
+    val currentIdx = DefaultReportSeed.months.indexOf(currentReport.monthName)
     val suggestedMonth = if (currentIdx >= 0) {
-        DefaultReportSeed.marathiMonths[(currentIdx + 1) % DefaultReportSeed.marathiMonths.size]
+        DefaultReportSeed.months[(currentIdx + 1) % DefaultReportSeed.months.size]
     } else {
-        "नोव्हेंबर"
+        "November"
     }
     var monthName by remember { mutableStateOf(suggestedMonth) }
     var year by remember { mutableStateOf(currentReport.year) }
@@ -156,7 +155,7 @@ fun NewMonthReportDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "Quick select month (महिना):",
+                    text = "Quick select month:",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -164,7 +163,7 @@ fun NewMonthReportDialog(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    DefaultReportSeed.marathiMonths.forEach { m ->
+                    DefaultReportSeed.months.forEach { m ->
                         FilterChip(
                             selected = monthName == m,
                             onClick = { monthName = m },
@@ -201,7 +200,7 @@ fun NewMonthReportDialog(
                 OutlinedTextField(
                     value = phcName,
                     onValueChange = { phcName = it },
-                    label = { Text("PHC (प्रा. आ. केंद्र)") },
+                    label = { Text("PHC Name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -392,7 +391,6 @@ fun BulkRefillSheet(
     onDismiss: () -> Unit,
     onApplyStandardFixedAll: () -> Unit,
     onResetVariablesZero: () -> Unit,
-    onRestoreSample: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -407,7 +405,7 @@ fun BulkRefillSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Quick Bulk Refill Tools",
+                text = "Bulk Actions",
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(
@@ -418,8 +416,8 @@ fun BulkRefillSheet(
             Spacer(Modifier.height(4.dp))
             BulkToolCard(
                 icon = Icons.Filled.AutoFixHigh,
-                title = "Keep Only Fix Data (₹2,000 / Worker)",
-                subtitle = "Sets Record Keeping (1500), PHC (150), VHND (200), VHNC (150) and clears all variable activities to 0.",
+                title = "Apply Fixed ₹2,000 to All",
+                subtitle = "Sets Record Keeping (1500), PHC (150), VHND (200), VHNC (150) and clears variable activities to ₹0.",
                 onClick = {
                     onApplyStandardFixedAll()
                     onDismiss()
@@ -428,23 +426,13 @@ fun BulkRefillSheet(
             )
             BulkToolCard(
                 icon = Icons.Filled.RestartAlt,
-                title = "Clear All Variable Activities to 0",
+                title = "Clear All Variable Activities to ₹0",
                 subtitle = "Zeroes Immunization, Child, Mother, FP, NTEP, Malaria & Vardhini activities.",
                 onClick = {
                     onResetVariablesZero()
                     onDismiss()
                 },
                 testTag = "bulk_reset_variables_button",
-            )
-            BulkToolCard(
-                icon = Icons.Filled.Restore,
-                title = "Reset All 22 Workers to Fix Data Only",
-                subtitle = "Re-seeds all 22 ASHA workers with only fixed ₹2,000 each (Total ₹44,000).",
-                onClick = {
-                    onRestoreSample()
-                    onDismiss()
-                },
-                testTag = "bulk_restore_sample_button",
             )
         }
     }

@@ -58,7 +58,7 @@ object AshaReportPdfGenerator {
         workers: List<AshaWorkerEntity>,
         outputStream: OutputStream,
     ) {
-        val devanagariRegular = ResourcesCompat.getFont(context, R.font.noto_sans_devanagari)
+        val devanagariRegular = ResourcesCompat.getFont(context, R.font.inter)
             ?: Typeface.SANS_SERIF
         val devanagariBold = Typeface.create(devanagariRegular, Typeface.BOLD)
         val serifBold = Typeface.create(Typeface.SERIF, Typeface.BOLD)
@@ -183,7 +183,7 @@ object AshaReportPdfGenerator {
                 val centerX = PAGE_WIDTH / 2f
                 canvas.drawText(report.organizationTitle, centerX, 34f, titlePaint)
                 canvas.drawText(report.schemeTitle, centerX, 49f, subtitlePaint)
-                val metaLine = "प्राथमिक आरोग्य केंद्र ......${report.phcName}   महिना ----${report.monthName} ------${report.year}"
+                val metaLine = "Primary Health Centre: ${report.phcName}   |   Month: ${report.monthName} ${report.year}"
                 canvas.drawText(metaLine, centerX, 63f, metaPaint)
 
                 // 2. Table Header

@@ -25,8 +25,8 @@
     <string name="header_details_title">Report Header &amp; Signatures</string>
     <string name="org_title_label">Organization Header</string>
     <string name="scheme_title_label">Scheme &amp; Financial Year</string>
-    <string name="phc_name_label">Primary Health Centre (प्रा. आ. केंद्र)</string>
-    <string name="month_label">Month (महिना)</string>
+    <string name="phc_name_label">Primary Health Centre</string>
+    <string name="month_label">Month</string>
     <string name="year_label">Year</string>
     <string name="left_signatory_label">Left Signatory Title</string>
     <string name="left_signatory_sub_label">Left Signatory Centre</string>

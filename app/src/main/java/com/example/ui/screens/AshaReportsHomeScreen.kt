@@ -21,8 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Settings
@@ -57,30 +57,33 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.AshaWorkerEntity
 import com.example.data.local.ExtraMoneyRecordEntity
 import com.example.data.local.ExtraMoneyReportEntity
+import com.example.data.local.HeadwiseRecordEntity
+import com.example.data.local.HeadwiseReportEntity
 import com.example.data.local.IncentiveReportEntity
+import androidx.compose.material.icons.filled.AccountBalance
 import com.example.ui.components.formatRupees
 import com.example.ui.theme.DevanagariFontFamily
 import com.example.ui.theme.JakartaFontFamily
 import com.example.ui.theme.MonoNumeralFontFamily
 
-data class MonthOption(val englishName: String, val marathiName: String) {
+data class MonthOption(val englishName: String) {
     val displayLabel: String
-        get() = "$englishName ($marathiName)"
+        get() = englishName
 }
 
 val standardMonthsList = listOf(
-    MonthOption("January", "जानेवारी"),
-    MonthOption("February", "फेब्रुवारी"),
-    MonthOption("March", "मार्च"),
-    MonthOption("April", "एप्रिल"),
-    MonthOption("May", "मे"),
-    MonthOption("June", "जून"),
-    MonthOption("July", "जुलै"),
-    MonthOption("August", "ऑगस्ट"),
-    MonthOption("September", "सप्टेंबर"),
-    MonthOption("October", "आक्टोबर"),
-    MonthOption("November", "नोव्हेंबर"),
-    MonthOption("December", "डिसेंबर"),
+    MonthOption("January"),
+    MonthOption("February"),
+    MonthOption("March"),
+    MonthOption("April"),
+    MonthOption("May"),
+    MonthOption("June"),
+    MonthOption("July"),
+    MonthOption("August"),
+    MonthOption("September"),
+    MonthOption("October"),
+    MonthOption("November"),
+    MonthOption("December"),
 )
 
 val standardYearsList = listOf("2024", "2025", "2026", "2027", "2028")
@@ -91,23 +94,25 @@ fun AshaReportsHomeScreen(
     workers: List<AshaWorkerEntity>,
     extraMoneyReport: ExtraMoneyReportEntity?,
     extraMoneyRecords: List<ExtraMoneyRecordEntity>,
+    headwiseReport: HeadwiseReportEntity?,
+    headwiseRecords: List<HeadwiseRecordEntity>,
     onOpenMonthlyReport: () -> Unit,
     onOpenExtraMoney: () -> Unit,
+    onOpenHeadwiseReport: () -> Unit,
     onOpenSettings: () -> Unit,
-    onSelectMonthYear: (monthMarathi: String, year: String) -> Unit,
+    onSelectMonthYear: (month: String, year: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isMonthDropdownOpen by remember { mutableStateOf(false) }
     var isYearDropdownOpen by remember { mutableStateOf(false) }
 
-    val currentMonthMarathi = activeReport?.monthName ?: "आक्टोबर"
+    val currentMonthName = activeReport?.monthName ?: "October"
     val currentYear = activeReport?.year ?: "2026"
 
-    val currentMonthOption = remember(currentMonthMarathi) {
+    val currentMonthOption = remember(currentMonthName) {
         standardMonthsList.firstOrNull {
-            it.marathiName.equals(currentMonthMarathi, ignoreCase = true) ||
-                it.englishName.equals(currentMonthMarathi, ignoreCase = true)
-        } ?: MonthOption(currentMonthMarathi, currentMonthMarathi)
+            it.englishName.equals(currentMonthName, ignoreCase = true)
+        } ?: MonthOption(currentMonthName)
     }
 
     // Calculations for Report 1: Monthly Report
@@ -121,6 +126,12 @@ fun AshaReportsHomeScreen(
     val extraFilledWorkers = extraMoneyRecords.count { it.totalAllowance > 0 }
     val extraProgress = (extraFilledWorkers.toFloat() / extraTotalWorkers).coerceIn(0f, 1f)
     val extraTotalAmount = extraMoneyRecords.sumOf { it.totalAllowance }
+
+    // Calculations for Report 3: Headwise Report
+    val headwiseTotalWorkers = headwiseRecords.size.coerceAtLeast(1)
+    val headwiseFilledWorkers = headwiseRecords.count { it.totalAllowance > 0 }
+    val headwiseProgress = (headwiseFilledWorkers.toFloat() / headwiseTotalWorkers).coerceIn(0f, 1f)
+    val headwiseTotalAmount = headwiseRecords.sumOf { it.totalAllowance }
 
     Column(
         modifier = modifier
@@ -200,7 +211,7 @@ fun AshaReportsHomeScreen(
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "आशा स्वयंसेविका मानधन प्रपत्र व अहवाल प्रणाली",
+            text = "ASHA Incentive Proforma & Reporting System",
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = DevanagariFontFamily,
                 fontWeight = FontWeight.Medium,
@@ -230,7 +241,7 @@ fun AshaReportsHomeScreen(
                 // Month Dropdown
                 Column(modifier = Modifier.weight(1.3f)) {
                     Text(
-                        text = "Month (महिना)",
+                        text = "Month",
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = DevanagariFontFamily,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -282,7 +293,7 @@ fun AshaReportsHomeScreen(
                                     },
                                     onClick = {
                                         isMonthDropdownOpen = false
-                                        onSelectMonthYear(monthOpt.marathiName, currentYear)
+                                        onSelectMonthYear(monthOpt.englishName, currentYear)
                                     },
                                 )
                             }
@@ -293,7 +304,7 @@ fun AshaReportsHomeScreen(
                 // Year Dropdown
                 Column(modifier = Modifier.weight(0.9f)) {
                     Text(
-                        text = "Year (वर्ष)",
+                        text = "Year",
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = DevanagariFontFamily,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -343,7 +354,7 @@ fun AshaReportsHomeScreen(
                                     },
                                     onClick = {
                                         isYearDropdownOpen = false
-                                        onSelectMonthYear(currentMonthMarathi, yr)
+                                        onSelectMonthYear(currentMonthName, yr)
                                     },
                                 )
                             }
@@ -358,12 +369,12 @@ fun AshaReportsHomeScreen(
         // Report 1: 1. Monthly Report Card
         ReportNavigationCard(
             title = "1. Monthly Report",
-            subtitle = "मासिक अहवाल",
+            subtitle = "Monthly Incentive Form",
             subtitleColor = Color(0xFF0D9488),
-            description = "२७ अधिकृत रकाने मानधन प्रपत्र, रेकॉर्ड्स व रिपोर्ट",
+            description = "27 official activity columns, worker records & PDF report",
             badgeColor = Color(0xFFD1FAE5),
             iconTint = Color(0xFF0F766E),
-            badgeIcon = Icons.Filled.Assignment,
+            badgeIcon = Icons.AutoMirrored.Filled.Assignment,
             progress = monthlyProgress,
             progressColor = Color(0xFF0F766E),
             statusPrefix = "$monthlySubmittedWorkers/$monthlyTotalWorkers submitted · ",
@@ -377,9 +388,9 @@ fun AshaReportsHomeScreen(
         // Report 2: 2. Extra Money Card
         ReportNavigationCard(
             title = "2. Extra Money",
-            subtitle = "वाढीव मानधन",
+            subtitle = "State Govt Extra Allowance",
             subtitleColor = Color(0xFFD97706),
-            description = "राज्य शासन मासिक वाढीव मानधन व इतर विशेष प्रोत्साहन प्रपत्र",
+            description = "State govt monthly extra allowance & special incentive report",
             badgeColor = Color(0xFFFEF3C7),
             iconTint = Color(0xFFD97706),
             badgeIcon = Icons.Filled.Payments,
@@ -389,6 +400,25 @@ fun AshaReportsHomeScreen(
             statusAmount = formatRupees(extraTotalAmount),
             onClick = onOpenExtraMoney,
             testTag = "card_open_extra_money",
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Report 3: 3. Headwise Report Card
+        ReportNavigationCard(
+            title = "3. Headwise Report",
+            subtitle = "Headwise Fund Allowance",
+            subtitleColor = Color(0xFF0284C7),
+            description = "44 ASHA volunteers, village-wise & 5 major activity fund heads",
+            badgeColor = Color(0xFFE0F2FE),
+            iconTint = Color(0xFF0284C7),
+            badgeIcon = Icons.Filled.AccountBalance,
+            progress = headwiseProgress,
+            progressColor = Color(0xFF0284C7),
+            statusPrefix = "$headwiseFilledWorkers/$headwiseTotalWorkers filled · ",
+            statusAmount = formatRupees(headwiseTotalAmount),
+            onClick = onOpenHeadwiseReport,
+            testTag = "card_open_headwise_report",
         )
 
         Spacer(modifier = Modifier.height(32.dp))

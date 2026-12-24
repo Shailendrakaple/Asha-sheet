@@ -103,4 +103,77 @@ interface ReportDao {
 
     @Query("DELETE FROM extra_money_records WHERE reportId = :reportId")
     suspend fun deleteAllExtraMoneyRecordsForReport(reportId: Long)
+
+    // Headwise Reports (Report 3)
+    @Query("SELECT * FROM headwise_reports ORDER BY updatedAt DESC, id DESC LIMIT 1")
+    fun observeLatestHeadwiseReport(): Flow<HeadwiseReportEntity?>
+
+    @Query("SELECT * FROM headwise_reports ORDER BY updatedAt DESC, id DESC")
+    fun observeAllHeadwiseReports(): Flow<List<HeadwiseReportEntity>>
+
+    @Query("SELECT COUNT(*) FROM headwise_reports")
+    suspend fun getHeadwiseReportCount(): Int
+
+    @Query("SELECT * FROM headwise_reports WHERE id = :reportId LIMIT 1")
+    suspend fun getHeadwiseReportById(reportId: Long): HeadwiseReportEntity?
+
+    @Query("SELECT * FROM headwise_reports ORDER BY updatedAt DESC, id DESC LIMIT 1")
+    suspend fun getLatestHeadwiseReportOnce(): HeadwiseReportEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertHeadwiseReport(report: HeadwiseReportEntity): Long
+
+    @Update
+    suspend fun updateHeadwiseReport(report: HeadwiseReportEntity)
+
+    @Query("DELETE FROM headwise_reports WHERE id = :reportId")
+    suspend fun deleteHeadwiseReportById(reportId: Long)
+
+    // Headwise Records
+    @Query("SELECT * FROM headwise_records WHERE reportId = :reportId ORDER BY serialNo ASC, id ASC")
+    fun observeHeadwiseRecords(reportId: Long): Flow<List<HeadwiseRecordEntity>>
+
+    @Query("SELECT * FROM headwise_records WHERE reportId = :reportId ORDER BY serialNo ASC, id ASC")
+    suspend fun getHeadwiseRecordsOnce(reportId: Long): List<HeadwiseRecordEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertHeadwiseRecord(record: HeadwiseRecordEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertHeadwiseRecords(records: List<HeadwiseRecordEntity>)
+
+    @Update
+    suspend fun updateHeadwiseRecord(record: HeadwiseRecordEntity)
+
+    @Update
+    suspend fun updateHeadwiseRecords(records: List<HeadwiseRecordEntity>)
+
+    @Query("DELETE FROM headwise_records WHERE id = :recordId")
+    suspend fun deleteHeadwiseRecordById(recordId: Long)
+
+    @Query("DELETE FROM headwise_records WHERE reportId = :reportId")
+    suspend fun deleteAllHeadwiseRecordsForReport(reportId: Long)
+
+    // Custom Works & Rates
+    @Query("SELECT * FROM custom_works ORDER BY id ASC")
+    fun observeCustomWorks(): Flow<List<CustomWorkEntity>>
+
+    @Query("SELECT * FROM custom_works ORDER BY id ASC")
+    suspend fun getCustomWorksOnce(): List<CustomWorkEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCustomWork(work: CustomWorkEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCustomWorks(works: List<CustomWorkEntity>)
+
+    @Update
+    suspend fun updateCustomWork(work: CustomWorkEntity)
+
+    @Query("DELETE FROM custom_works WHERE id = :workId")
+    suspend fun deleteCustomWorkById(workId: Long)
+
+    @Query("DELETE FROM custom_works")
+    suspend fun deleteAllCustomWorks()
 }
+

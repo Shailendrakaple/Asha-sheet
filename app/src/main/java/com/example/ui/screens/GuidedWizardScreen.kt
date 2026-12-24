@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -15,14 +17,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,18 +40,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -59,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,18 +80,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.AshaWorkerEntity
 import com.example.data.model.ActivityGroup
 import com.example.data.model.IncentiveField
 import com.example.ui.components.formatRupees
 import com.example.ui.theme.DevanagariFontFamily
-import com.example.ui.theme.MedicalAmberTertiary
 import com.example.ui.theme.MedicalEmeraldSuccess
 import com.example.ui.theme.MonoNumeralFontFamily
 
-enum class WizardStage(
+private enum class WizardStage(
     val stageTitle: String,
     val subtitle: String,
     val groups: List<ActivityGroup>,
@@ -115,10 +118,7 @@ enum class WizardStage(
         stageTitle = "5. Disease & Flexipool",
         subtitle = "NTEP TB, Leprosy, Malaria, Vardhini & Flexipool",
         groups = listOf(ActivityGroup.NTEP, ActivityGroup.LEPROSY, ActivityGroup.MALARIA, ActivityGroup.OTHER),
-    );
-
-    val allFields: List<IncentiveField>
-        get() = groups.flatMap { it.fields }
+    ),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -137,221 +137,239 @@ fun GuidedWizardScreen(
 
     var currentStageIndex by remember(worker.id) { mutableIntStateOf(0) }
     val stages = WizardStage.entries
-    val currentStage = stages[currentStageIndex]
+    val currentStage = stages[currentStageIndex.coerceIn(0, stages.lastIndex)]
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(worker.id, currentStageIndex) {
+        listState.scrollToItem(0)
+    }
+
+    val isFirstStage = currentStageIndex == 0
+    val isLastStage = currentStageIndex == stages.lastIndex
+    val isLastWorker = workerIndex >= totalWorkers - 1
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.fillMaxSize(),
+        contentWindowInsets = WindowInsets.safeDrawing,
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("wizard_back_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                },
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-                            modifier = Modifier.size(34.dp),
+            Column(modifier = Modifier.fillMaxWidth()) {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("wizard_back_button"),
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.action_back),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    },
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Text(
                                     text = "${worker.serialNo}",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontFamily = MonoNumeralFontFamily,
-                                    color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = worker.ashaName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = DevanagariFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "Worker ${workerIndex + 1} of $totalWorkers  •  Stage ${currentStageIndex + 1} of ${stages.size}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
-                        Column {
-                            Text(
-                                text = worker.ashaName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontFamily = DevanagariFontFamily,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = "Worker ${workerIndex + 1} of $totalWorkers  •  Stage ${currentStageIndex + 1} of 5",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = onPreviousWorker,
+                            enabled = workerIndex > 0,
+                            modifier = Modifier.testTag("wizard_prev_worker_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = stringResource(R.string.action_previous_worker),
+                                tint = if (workerIndex > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                             )
                         }
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = onPreviousWorker,
-                        enabled = workerIndex > 0,
-                        modifier = Modifier.testTag("wizard_prev_worker_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = stringResource(R.string.action_previous_worker),
-                            tint = if (workerIndex > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                        )
-                    }
-                    IconButton(
-                        onClick = onNextWorker,
-                        enabled = workerIndex < totalWorkers - 1,
-                        modifier = Modifier.testTag("wizard_next_worker_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = stringResource(R.string.action_next_worker),
-                            tint = if (workerIndex < totalWorkers - 1) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                        )
-                    }
-                },
-            )
+                        IconButton(
+                            onClick = onNextWorker,
+                            enabled = !isLastWorker,
+                            modifier = Modifier.testTag("wizard_next_worker_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.action_next_worker),
+                                tint = if (!isLastWorker) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                            )
+                        }
+                    },
+                )
+
+                StageStepHeader(
+                    stages = stages,
+                    currentStageIndex = currentStageIndex,
+                    worker = worker,
+                    onSelectStage = { currentStageIndex = it },
+                )
+
+                WorkerSummaryStrip(
+                    stageTitle = currentStage.stageTitle,
+                    stageTotal = currentStage.groups.sumOf { worker.groupTotal(it) },
+                    workerTotal = worker.totalIncentive,
+                )
+            }
         },
         bottomBar = {
             WizardBottomActionBar(
+                isFirstStage = isFirstStage,
+                isLastStage = isLastStage,
+                isLastWorker = isLastWorker,
                 currentStageIndex = currentStageIndex,
                 totalStages = stages.size,
-                workerIndex = workerIndex,
-                totalWorkers = totalWorkers,
-                onPreviousStage = {
-                    if (currentStageIndex > 0) currentStageIndex--
+                onPrevOrQuickFixed = {
+                    if (isFirstStage) {
+                        onUpdateWorker(worker.withStandardFixedOnly())
+                    } else {
+                        currentStageIndex = (currentStageIndex - 1).coerceAtLeast(0)
+                    }
                 },
-                onNextStage = {
-                    if (currentStageIndex < stages.lastIndex) {
-                        currentStageIndex++
-                    } else if (workerIndex < totalWorkers - 1) {
+                onNextOrFinish = {
+                    if (!isLastStage) {
+                        currentStageIndex = (currentStageIndex + 1).coerceAtMost(stages.lastIndex)
+                    } else if (!isLastWorker) {
                         onNextWorker()
-                        currentStageIndex = 0
                     } else {
                         onBack()
                     }
                 },
-                onQuickApplyFixed = {
-                    onUpdateWorker(worker.withStandardFixedOnly())
-                },
             )
         },
     ) { innerPadding ->
-        Column(
+        AnimatedContent(
+            targetState = currentStageIndex,
+            transitionSpec = {
+                if (targetState >= initialState) {
+                    (slideInHorizontally { it / 4 } + fadeIn()) togetherWith
+                        (slideOutHorizontally { -it / 4 } + fadeOut())
+                } else {
+                    (slideInHorizontally { -it / 4 } + fadeIn()) togetherWith
+                        (slideOutHorizontally { it / 4 } + fadeOut())
+                }
+            },
+            label = "WizardStageTransition",
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-        ) {
-            // Stage Step Indicator Bar
-            StageStepHeader(
-                stages = stages,
-                currentStageIndex = currentStageIndex,
-                onSelectStage = { currentStageIndex = it },
-            )
-
-            // Worker Summary Sticky Pill
-            WorkerSummaryStrip(
-                worker = worker,
-                currentStage = currentStage,
-            )
-
-            // Content Area with Slide Animation
-            AnimatedContent(
-                targetState = currentStage,
-                transitionSpec = {
-                    if (targetState.ordinal > initialState.ordinal) {
-                        slideInHorizontally { width -> width } togetherWith
-                            slideOutHorizontally { width -> -width }
-                    } else {
-                        slideInHorizontally { width -> -width } togetherWith
-                            slideOutHorizontally { width -> width }
-                    }
-                },
-                label = "WizardStageTransition",
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            ) { stage ->
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    item(key = "stage_card_header") {
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Text(
-                                    text = stage.stageTitle,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = stage.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-
-                    stage.groups.forEach { group ->
-                        item(key = "group_header_${group.name}") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp, bottom = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(width = 4.dp, height = 16.dp)
-                                            .background(Color(group.accentHex), RoundedCornerShape(2.dp)),
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = group.shortTitle,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                                Text(
-                                    text = formatRupees(worker.groupTotal(group)),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontFamily = MonoNumeralFontFamily,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-
-                        items(group.fields, key = { it.name }) { field ->
-                            WizardActivityCard(
-                                field = field,
-                                value = worker.getValue(field),
-                                onValueChange = { newVal ->
-                                    onUpdateWorker(worker.withValue(field, newVal))
-                                },
+        ) { stageIdx ->
+            val stage = stages[stageIdx]
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item(key = "stage_header_${stage.name}") {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(
+                                text = stage.stageTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stage.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
+                }
+
+                stage.groups.forEach { group ->
+                    item(key = "group_header_${group.name}") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 4.dp, height = 16.dp)
+                                        .background(Color(group.accentHex), RoundedCornerShape(2.dp)),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = group.shortTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(group.accentHex),
+                                )
+                            }
+                            Text(
+                                text = formatRupees(worker.groupTotal(group)),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontFamily = MonoNumeralFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    items(group.fields, key = { it.name }) { field ->
+                        WizardActivityCard(
+                            field = field,
+                            value = worker.getValue(field),
+                            accentColor = Color(group.accentHex),
+                            onValueChange = { newVal ->
+                                onUpdateWorker(worker.withValue(field, newVal))
+                            },
+                        )
+                    }
+                }
+
+                item(key = "wizard_bottom_spacer") {
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
             }
         }
@@ -362,6 +380,7 @@ fun GuidedWizardScreen(
 private fun StageStepHeader(
     stages: List<WizardStage>,
     currentStageIndex: Int,
+    worker: AshaWorkerEntity,
     onSelectStage: (Int) -> Unit,
 ) {
     Surface(
@@ -372,57 +391,45 @@ private fun StageStepHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             stages.forEachIndexed { index, stage ->
-                val isActive = index == currentStageIndex
-                val isDone = index < currentStageIndex
+                val isSelected = index == currentStageIndex
+                val stageAmount = stage.groups.sumOf { worker.groupTotal(it) }
+                val hasAmount = stageAmount > 0
 
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = when {
-                        isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                        isDone -> MedicalEmeraldSuccess.copy(alpha = 0.12f)
-                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                    },
-                    border = BorderStroke(
-                        width = if (isActive) 1.5.dp else 1.dp,
-                        color = when {
-                            isActive -> MaterialTheme.colorScheme.primary
-                            isDone -> MedicalEmeraldSuccess.copy(alpha = 0.5f)
-                            else -> MaterialTheme.colorScheme.outline
-                        },
-                    ),
-                    modifier = Modifier
-                        .clickable { onSelectStage(index) }
-                        .testTag("wizard_step_chip_$index"),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (isDone) {
-                            Icon(
-                                imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = null,
-                                tint = MedicalEmeraldSuccess,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onSelectStage(index) },
+                    label = {
                         Text(
                             text = stage.stageTitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                            color = when {
-                                isActive -> MaterialTheme.colorScheme.primary
-                                isDone -> MedicalEmeraldSuccess
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         )
-                    }
-                }
+                    },
+                    leadingIcon = if (hasAmount && !isSelected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = "Completed",
+                                tint = MedicalEmeraldSuccess,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    } else null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("wizard_step_chip_$index"),
+                )
             }
         }
     }
@@ -430,50 +437,50 @@ private fun StageStepHeader(
 
 @Composable
 private fun WorkerSummaryStrip(
-    worker: AshaWorkerEntity,
-    currentStage: WizardStage,
+    stageTitle: String,
+    stageTotal: Int,
+    workerTotal: Int,
 ) {
-    val stageSum = currentStage.allFields.sumOf { worker.getValue(it) }
-
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("wizard_worker_total_strip"),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column {
                 Text(
-                    text = "This Stage: ",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "This Stage",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = formatRupees(stageSum),
-                    style = MaterialTheme.typography.labelLarge,
+                    text = formatRupees(stageTotal),
+                    style = MaterialTheme.typography.titleSmall,
                     fontFamily = MonoNumeralFontFamily,
-                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "Worker Total: ",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "Worker Total",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = formatRupees(worker.totalIncentive),
+                    text = formatRupees(workerTotal),
                     style = MaterialTheme.typography.titleMedium,
                     fontFamily = MonoNumeralFontFamily,
-                    color = MedicalAmberTertiary,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.testTag("wizard_worker_total_strip"),
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }
@@ -484,155 +491,161 @@ private fun WorkerSummaryStrip(
 private fun WizardActivityCard(
     field: IncentiveField,
     value: Int,
+    accentColor: Color,
     onValueChange: (Int) -> Unit,
 ) {
-    var rawText by remember(field, value) { mutableStateOf(value.toString()) }
-    val isNonZero = value > 0
-
-    // Quick multiplier presets depending on the unit rate
-    val quickPresets = remember(field) {
-        val step = field.rateStep
+    var rawText by remember(field.name, value) { mutableStateOf(value.toString()) }
+    val step = field.rateStep
+    val quickValues = remember(field.name) {
         if (field.isFixedRegular) {
             listOf(0, step)
         } else {
-            listOf(0, step, step * 2, step * 3, step * 4).distinct().filter { it <= 2500 }
+            listOf(0, step, step * 2, step * 3, step * 4)
         }
     }
 
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
-            width = if (isNonZero) 1.5.dp else 1.dp,
-            color = if (isNonZero) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline,
+            width = 1.dp,
+            color = if (value > 0) accentColor.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant,
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = field.shortLabel,
                         style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = "${field.pdfHeader}  •  ${field.rateLabel}",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
 
-                // Numeric Stepper
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                IconButton(
+                    onClick = {
+                        val next = (value - step).coerceAtLeast(0)
+                        rawText = next.toString()
+                        onValueChange(next)
+                    },
+                    enabled = value > 0,
+                    modifier = Modifier.testTag("wizard_${field.name.lowercase()}_dec"),
                 ) {
-                    FilledTonalIconButton(
-                        onClick = {
-                            val next = (value - field.rateStep).coerceAtLeast(0)
-                            rawText = next.toString()
-                            onValueChange(next)
-                        },
-                        enabled = value > 0,
-                        modifier = Modifier
-                            .size(42.dp)
-                            .testTag("wizard_dec_${field.name.lowercase()}"),
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.size(32.dp),
                     ) {
-                        Icon(
-                            Icons.Filled.Remove,
-                            contentDescription = stringResource(R.string.cd_decrease_amount),
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Remove,
+                                contentDescription = stringResource(R.string.cd_decrease_amount),
+                                tint = if (value > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
+                }
 
-                    OutlinedTextField(
-                        value = rawText,
-                        onValueChange = { input ->
-                            val digits = input.filter { it.isDigit() }.take(5)
-                            rawText = digits
-                            onValueChange(digits.toIntOrNull() ?: 0)
-                        },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        ),
-                        textStyle = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = MonoNumeralFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            color = if (isNonZero) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        ),
-                        modifier = Modifier
-                            .width(80.dp)
-                            .testTag("wizard_input_${field.name.lowercase()}"),
-                    )
+                OutlinedTextField(
+                    value = rawText,
+                    onValueChange = { input ->
+                        val digits = input.filter { it.isDigit() }.take(6)
+                        rawText = digits
+                        onValueChange(digits.toIntOrNull() ?: 0)
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        fontFamily = MonoNumeralFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        color = if (value > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    modifier = Modifier
+                        .width(78.dp)
+                        .testTag("wizard_${field.name.lowercase()}_input"),
+                )
 
-                    FilledTonalIconButton(
-                        onClick = {
-                            val next = (value + field.rateStep).coerceAtMost(99999)
-                            rawText = next.toString()
-                            onValueChange(next)
-                        },
-                        modifier = Modifier
-                            .size(42.dp)
-                            .testTag("wizard_inc_${field.name.lowercase()}"),
+                IconButton(
+                    onClick = {
+                        val next = (value + step).coerceAtMost(99999)
+                        rawText = next.toString()
+                        onValueChange(next)
+                    },
+                    modifier = Modifier.testTag("wizard_${field.name.lowercase()}_inc"),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        modifier = Modifier.size(32.dp),
                     ) {
-                        Icon(
-                            Icons.Filled.Add,
-                            contentDescription = stringResource(R.string.cd_increase_amount),
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = stringResource(R.string.cd_increase_amount),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             }
 
-            // Quick Single-Tap Rate Multiplier Chips
+            Spacer(modifier = Modifier.height(6.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            Spacer(modifier = Modifier.height(4.dp))
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                quickPresets.forEach { preset ->
-                    val isSelected = value == preset
+                quickValues.forEachIndexed { multIdx, presetVal ->
                     val label = when {
-                        preset == 0 -> "₹0"
-                        preset == field.rateStep -> "1x ₹$preset"
-                        preset % field.rateStep == 0 -> "${preset / field.rateStep}x ₹$preset"
-                        else -> "₹$preset"
+                        presetVal == 0 -> "0"
+                        field.isFixedRegular -> "₹$presetVal"
+                        else -> "${multIdx}x (₹$presetVal)"
                     }
-
                     FilterChip(
-                        selected = isSelected,
+                        selected = value == presetVal,
                         onClick = {
-                            rawText = preset.toString()
-                            onValueChange(preset)
+                            rawText = presetVal.toString()
+                            onValueChange(presetVal)
                         },
                         label = {
                             Text(
                                 text = label,
-                                fontFamily = MonoNumeralFontFamily,
                                 style = MaterialTheme.typography.labelSmall,
+                                fontFamily = MonoNumeralFontFamily,
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                            selectedLabelColor = MaterialTheme.colorScheme.primary,
+                            selectedContainerColor = accentColor.copy(alpha = 0.16f),
+                            selectedLabelColor = accentColor,
                         ),
-                        modifier = Modifier.height(32.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     )
                 }
             }
@@ -642,85 +655,75 @@ private fun WizardActivityCard(
 
 @Composable
 private fun WizardBottomActionBar(
+    isFirstStage: Boolean,
+    isLastStage: Boolean,
+    isLastWorker: Boolean,
     currentStageIndex: Int,
     totalStages: Int,
-    workerIndex: Int,
-    totalWorkers: Int,
-    onPreviousStage: () -> Unit,
-    onNextStage: () -> Unit,
-    onQuickApplyFixed: () -> Unit,
+    onPrevOrQuickFixed: () -> Unit,
+    onNextOrFinish: () -> Unit,
 ) {
-    val isFirstStage = currentStageIndex == 0
-    val isLastStage = currentStageIndex == totalStages - 1
-    val isLastWorker = workerIndex == totalWorkers - 1
-
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 6.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!isFirstStage) {
-                OutlinedButton(
-                    onClick = onPreviousStage,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("wizard_prev_stage_button"),
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Prev Stage")
-                }
-            } else {
-                FilledTonalButton(
-                    onClick = onQuickApplyFixed,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        contentColor = MaterialTheme.colorScheme.primary,
-                    ),
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("wizard_quick_fixed_button"),
-                ) {
-                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Fixed ₹2,000")
+            OutlinedButton(
+                onClick = onPrevOrQuickFixed,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag(if (isFirstStage) "wizard_quick_fixed_button" else "wizard_prev_stage_button"),
+            ) {
+                if (isFirstStage) {
+                    Icon(
+                        imageVector = Icons.Filled.Bolt,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Fixed ₹2,000", fontWeight = FontWeight.SemiBold)
+                } else {
+                    Text("Prev Stage", fontWeight = FontWeight.SemiBold)
                 }
             }
 
+            val nextLabel = when {
+                !isLastStage -> "Next Stage (${currentStageIndex + 2}/$totalStages)"
+                !isLastWorker -> "Done • Next Worker →"
+                else -> "Finish Refill & Review"
+            }
+
             Button(
-                onClick = onNextStage,
+                onClick = onNextOrFinish,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isLastStage) MedicalEmeraldSuccess else MaterialTheme.colorScheme.primary,
-                    contentColor = if (isLastStage) Color.White else MaterialTheme.colorScheme.onPrimary,
+                    contentColor = Color.White,
                 ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("wizard_next_stage_button"),
             ) {
                 Text(
-                    text = when {
-                        !isLastStage -> "Next Stage (${currentStageIndex + 2}/5)"
-                        !isLastWorker -> "Done • Next Worker →"
-                        else -> "Finish Refill & Review"
-                    },
-                    style = MaterialTheme.typography.titleSmall,
+                    text = nextLabel,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.width(6.dp))
-                Icon(
-                    imageVector = if (isLastStage && isLastWorker) Icons.Filled.Done else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
