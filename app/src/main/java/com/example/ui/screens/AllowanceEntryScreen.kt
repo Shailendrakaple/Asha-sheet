@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -45,7 +46,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -55,13 +55,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,12 +71,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.local.ExtraMoneyRecordEntity
 import com.example.data.local.HeadwiseRecordEntity
 import com.example.ui.components.formatRupees
@@ -83,6 +88,12 @@ import com.example.ui.theme.DevanagariFontFamily
 import com.example.ui.theme.MedicalAmberTertiary
 import com.example.ui.theme.MedicalEmeraldSuccess
 import com.example.ui.theme.MonoNumeralFontFamily
+import com.example.ui.theme.VioletHeroEnd
+import com.example.ui.theme.VioletHeroMid
+import com.example.ui.theme.VioletHeroStart
+import com.example.ui.theme.VioletSoft50
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 @Composable
 fun ExtraMoneyEntryScreen(
@@ -94,10 +105,9 @@ fun ExtraMoneyEntryScreen(
     onNextWorker: () -> Unit,
     onSaveAndNext: (ExtraMoneyRecordEntity) -> Unit,
     onDeleteWorker: (ExtraMoneyRecordEntity) -> Unit,
+    onAutoSave: (ExtraMoneyRecordEntity) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(onBack = onBack)
-
     var showDeleteDialog by remember { mutableStateOf(false) }
     var autoAdvanceOnPreset by remember { mutableStateOf(true) }
 
@@ -120,6 +130,26 @@ fun ExtraMoneyEntryScreen(
         additionalHonorarium = extraVal.coerceAtLeast(0),
     )
 
+    fun flushIfChanged() {
+        val current = buildUpdatedRecord()
+        if (current != record) {
+            onAutoSave(current)
+        }
+    }
+
+    LaunchedEffect(record.id, infoVal, vhncVal, vhndVal, phcVal, covidVal, extraVal) {
+        val current = buildUpdatedRecord()
+        if (current != record) {
+            delay(250L)
+            onAutoSave(current)
+        }
+    }
+
+    BackHandler {
+        flushIfChanged()
+        onBack()
+    }
+
     fun applyPreset(info: Int, vhnc: Int, vhnd: Int, phc: Int, covid: Int, extra: Int) {
         infoVal = info
         vhncVal = vhnc
@@ -127,24 +157,26 @@ fun ExtraMoneyEntryScreen(
         phcVal = phc
         covidVal = covid
         extraVal = extra
+        val updated = record.copy(
+            infoReportAmount = info,
+            vhncMeetingAmount = vhnc,
+            vhndAmount = vhnd,
+            phcMeetingAmount = phc,
+            covidDutyAmount = covid,
+            additionalHonorarium = extra,
+        )
         if (autoAdvanceOnPreset) {
-            onSaveAndNext(
-                record.copy(
-                    infoReportAmount = info,
-                    vhncMeetingAmount = vhnc,
-                    vhndAmount = vhnd,
-                    phcMeetingAmount = phc,
-                    covidDutyAmount = covid,
-                    additionalHonorarium = extra,
-                ),
-            )
+            onSaveAndNext(updated)
+        } else {
+            onAutoSave(updated)
         }
     }
 
     AllowanceEntryScaffold(
+        headerTitle = "Extra Money Entry",
         serialNo = record.serialNo,
         workerName = record.ashaName,
-        subtitle = "Extra Money • Customer ${workerIndex + 1} of $totalWorkers",
+        subtitle = "Extra Money • ASHA ${workerIndex + 1} of $totalWorkers",
         workerIndex = workerIndex,
         totalWorkers = totalWorkers,
         baseSum = baseSum,
@@ -153,9 +185,19 @@ fun ExtraMoneyEntryScreen(
         recordId = record.id,
         autoAdvanceOnPreset = autoAdvanceOnPreset,
         onToggleAutoAdvance = { autoAdvanceOnPreset = it },
-        onBack = onBack,
-        onPreviousWorker = onPreviousWorker,
-        onNextWorker = onNextWorker,
+        onExtraSliderChange = { extraVal = it },
+        onBack = {
+            flushIfChanged()
+            onBack()
+        },
+        onPreviousWorker = {
+            flushIfChanged()
+            onPreviousWorker()
+        },
+        onNextWorker = {
+            flushIfChanged()
+            onNextWorker()
+        },
         onRequestDelete = { showDeleteDialog = true },
         onApplyFull = { applyPreset(3050, 525, 600, 325, 500, 5000) },
         onApplyNoVhnd = { applyPreset(3050, 525, 0, 325, 500, 5000) },
@@ -237,10 +279,9 @@ fun HeadwiseEntryScreen(
     onNextWorker: () -> Unit,
     onSaveAndNext: (HeadwiseRecordEntity) -> Unit,
     onDeleteWorker: (HeadwiseRecordEntity) -> Unit,
+    onAutoSave: (HeadwiseRecordEntity) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(onBack = onBack)
-
     var showDeleteDialog by remember { mutableStateOf(false) }
     var autoAdvanceOnPreset by remember { mutableStateOf(true) }
 
@@ -265,6 +306,26 @@ fun HeadwiseEntryScreen(
         additionalHonorarium = extraVal.coerceAtLeast(0),
     )
 
+    fun flushIfChanged() {
+        val current = buildUpdatedRecord()
+        if (current != record) {
+            onAutoSave(current)
+        }
+    }
+
+    LaunchedEffect(record.id, villageText, infoVal, vhncVal, vhndVal, phcVal, covidVal, extraVal) {
+        val current = buildUpdatedRecord()
+        if (current != record) {
+            delay(250L)
+            onAutoSave(current)
+        }
+    }
+
+    BackHandler {
+        flushIfChanged()
+        onBack()
+    }
+
     fun applyPreset(info: Int, vhnc: Int, vhnd: Int, phc: Int, covid: Int, extra: Int) {
         infoVal = info
         vhncVal = vhnc
@@ -272,25 +333,27 @@ fun HeadwiseEntryScreen(
         phcVal = phc
         covidVal = covid
         extraVal = extra
+        val updated = record.copy(
+            villageName = villageText.trim().ifBlank { record.villageName },
+            infoReportAmount = info,
+            vhncMeetingAmount = vhnc,
+            vhndAmount = vhnd,
+            phcMeetingAmount = phc,
+            covidDutyAmount = covid,
+            additionalHonorarium = extra,
+        )
         if (autoAdvanceOnPreset) {
-            onSaveAndNext(
-                record.copy(
-                    villageName = villageText.trim().ifBlank { record.villageName },
-                    infoReportAmount = info,
-                    vhncMeetingAmount = vhnc,
-                    vhndAmount = vhnd,
-                    phcMeetingAmount = phc,
-                    covidDutyAmount = covid,
-                    additionalHonorarium = extra,
-                ),
-            )
+            onSaveAndNext(updated)
+        } else {
+            onAutoSave(updated)
         }
     }
 
     AllowanceEntryScaffold(
+        headerTitle = "Headwise Entry",
         serialNo = record.serialNo,
         workerName = record.ashaName,
-        subtitle = "${record.villageName} • Customer ${workerIndex + 1} of $totalWorkers",
+        subtitle = "${record.villageName} • ASHA ${workerIndex + 1} of $totalWorkers",
         workerIndex = workerIndex,
         totalWorkers = totalWorkers,
         baseSum = baseSum,
@@ -299,9 +362,19 @@ fun HeadwiseEntryScreen(
         recordId = record.id,
         autoAdvanceOnPreset = autoAdvanceOnPreset,
         onToggleAutoAdvance = { autoAdvanceOnPreset = it },
-        onBack = onBack,
-        onPreviousWorker = onPreviousWorker,
-        onNextWorker = onNextWorker,
+        onExtraSliderChange = { extraVal = it },
+        onBack = {
+            flushIfChanged()
+            onBack()
+        },
+        onPreviousWorker = {
+            flushIfChanged()
+            onPreviousWorker()
+        },
+        onNextWorker = {
+            flushIfChanged()
+            onNextWorker()
+        },
         onRequestDelete = { showDeleteDialog = true },
         onApplyFull = { applyPreset(3050, 525, 600, 325, 500, 5000) },
         onApplyNoVhnd = { applyPreset(3050, 525, 0, 325, 500, 5000) },
@@ -323,7 +396,7 @@ fun HeadwiseEntryScreen(
                 )
             },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surface,
@@ -395,9 +468,9 @@ fun HeadwiseEntryScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AllowanceEntryScaffold(
+    headerTitle: String,
     serialNo: Int,
     workerName: String,
     subtitle: String,
@@ -409,6 +482,7 @@ private fun AllowanceEntryScaffold(
     recordId: Long,
     autoAdvanceOnPreset: Boolean,
     onToggleAutoAdvance: (Boolean) -> Unit,
+    onExtraSliderChange: (Int) -> Unit,
     onBack: () -> Unit,
     onPreviousWorker: () -> Unit,
     onNextWorker: () -> Unit,
@@ -425,100 +499,91 @@ private fun AllowanceEntryScaffold(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("btn_entry_back"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back to list",
-                            tint = MaterialTheme.colorScheme.onSurface,
+            // Curved Royal Violet Header (matches Screen 3 "Send Money" header in mockup)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                    .background(Brush.linearGradient(listOf(VioletHeroStart, VioletHeroMid, VioletHeroEnd)))
+                    .drawBehind {
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.08f),
+                            radius = size.height * 0.85f,
+                            center = Offset(size.width * 0.9f, size.height * 0.2f),
                         )
                     }
-                },
-                title = {
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center,
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("btn_entry_back"),
                         ) {
-                            Text(
-                                text = "$serialNo",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontFamily = MonoNumeralFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back to list",
+                                tint = Color.White,
                             )
                         }
-                        Column {
-                            Text(
-                                text = workerName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontFamily = DevanagariFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = headerTitle,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onPreviousWorker,
+                            enabled = workerIndex > 0,
+                            modifier = Modifier.testTag("btn_entry_prev_worker"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "Previous customer",
+                                tint = if (workerIndex > 0) Color.White else Color.White.copy(alpha = 0.35f),
                             )
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                        }
+                        IconButton(
+                            onClick = onNextWorker,
+                            enabled = !isLastWorker,
+                            modifier = Modifier.testTag("btn_entry_next_worker"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Next customer",
+                                tint = if (!isLastWorker) Color.White else Color.White.copy(alpha = 0.35f),
+                            )
+                        }
+                        IconButton(
+                            onClick = onRequestDelete,
+                            modifier = Modifier.testTag("btn_entry_delete_worker"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = "Remove customer",
+                                tint = Color.White.copy(alpha = 0.9f),
                             )
                         }
                     }
-                },
-                actions = {
-                    IconButton(
-                        onClick = onPreviousWorker,
-                        enabled = workerIndex > 0,
-                        modifier = Modifier.testTag("btn_entry_prev_worker"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = "Previous customer",
-                            tint = if (workerIndex > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                        )
-                    }
-                    IconButton(
-                        onClick = onNextWorker,
-                        enabled = !isLastWorker,
-                        modifier = Modifier.testTag("btn_entry_next_worker"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Next customer",
-                            tint = if (!isLastWorker) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                        )
-                    }
-                    IconButton(
-                        onClick = onRequestDelete,
-                        modifier = Modifier.testTag("btn_entry_delete_worker"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Delete,
-                            contentDescription = "Remove customer",
-                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
-                        )
-                    }
-                },
-            )
+                }
+            }
         },
         bottomBar = {
             Surface(
@@ -532,14 +597,14 @@ private fun AllowanceEntryScaffold(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .imePadding()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedButton(
                         onClick = onBack,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("btn_entry_done_list"),
@@ -549,12 +614,12 @@ private fun AllowanceEntryScaffold(
 
                     Button(
                         onClick = onSaveAndNext,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MedicalEmeraldSuccess,
+                            containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = Color.White,
                         ),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -587,56 +652,69 @@ private fun AllowanceEntryScaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // 1. Live Total Banner Card
+                // 1. Customer Account Card (matches "From Account: Visa •••• 4821")
                 Card(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Column {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Text(
-                                text = "Total Allowance",
+                                text = "$serialNo",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "Base ₹$baseSum + Extra ₹$extraSum",
-                                style = MaterialTheme.typography.labelMedium,
                                 fontFamily = MonoNumeralFontFamily,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        Text(
-                            text = formatRupees(totalSum),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontFamily = MonoNumeralFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = workerName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontFamily = DevanagariFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
 
-                // 2. Speedy Fill Presets Card
+                // 2. Amount + Slider + Speedy Fill Presets Card (matches "Amount: $150.00" + slider + chips)
                 Card(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
@@ -655,7 +733,7 @@ private fun AllowanceEntryScaffold(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
-                                    text = "Speedy Fill Presets",
+                                    text = "Amount & Speedy Fill",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -668,7 +746,7 @@ private fun AllowanceEntryScaffold(
                             ) {
                                 Text(
                                     text = "1-Tap Auto Next",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Switch(
@@ -678,6 +756,37 @@ private fun AllowanceEntryScaffold(
                                 )
                             }
                         }
+
+                        Text(
+                            text = formatRupees(totalSum),
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontFamily = MonoNumeralFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 34.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Base ₹$baseSum + Extra ₹$extraSum",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontFamily = MonoNumeralFontFamily,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        Slider(
+                            value = extraSum.coerceIn(0, 10000).toFloat(),
+                            onValueChange = { raw ->
+                                val snapped = ((raw / 500f).roundToInt() * 500).coerceIn(0, 10000)
+                                onExtraSliderChange(snapped)
+                            },
+                            valueRange = 0f..10000f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = VioletSoft50,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
 
                         Row(
                             modifier = Modifier
@@ -690,8 +799,9 @@ private fun AllowanceEntryScaffold(
                                 onClick = onApplyFull,
                                 label = { Text("Full ₹10,000", fontWeight = FontWeight.SemiBold) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MedicalEmeraldSuccess.copy(alpha = 0.16f),
-                                    selectedLabelColor = MedicalEmeraldSuccess,
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 ),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
@@ -704,6 +814,7 @@ private fun AllowanceEntryScaffold(
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MedicalAmberTertiary.copy(alpha = 0.2f),
                                     selectedLabelColor = MedicalAmberTertiary,
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 ),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
@@ -713,6 +824,11 @@ private fun AllowanceEntryScaffold(
                                 selected = totalSum == 0,
                                 onClick = onApplyClearZero,
                                 label = { Text("Clear ₹0", fontWeight = FontWeight.SemiBold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MedicalEmeraldSuccess.copy(alpha = 0.16f),
+                                    selectedLabelColor = MedicalEmeraldSuccess,
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                ),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("chip_preset_clear_zero"),
@@ -723,13 +839,13 @@ private fun AllowanceEntryScaffold(
 
                 // 3. Headwise Breakdown Amounts Card
                 Card(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
@@ -772,7 +888,7 @@ private fun AllowanceNumericField(
             fontFamily = MonoNumeralFontFamily,
             fontWeight = FontWeight.SemiBold,
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surface,
             unfocusedContainerColor = MaterialTheme.colorScheme.surface,

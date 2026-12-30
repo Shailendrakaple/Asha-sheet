@@ -303,6 +303,73 @@ fun SheetMatrixScreen(
                     }
                 }
             }
+
+            // Column-wise TOTAL row matching PDF layout
+            item(key = "sheet_column_totals_row") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.CenterStart,
+                        modifier = Modifier
+                            .width(PINNED_COL_WIDTH)
+                            .height(44.dp)
+                            .border(BorderStroke(0.75.dp, borderColor))
+                            .padding(horizontal = 8.dp),
+                    ) {
+                        Text(
+                            text = "TOTAL",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(hScroll),
+                    ) {
+                        fields.forEach { field ->
+                            val colSum = workers.sumOf { it.getValue(field) }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .width(CELL_WIDTH)
+                                    .height(44.dp)
+                                    .border(BorderStroke(0.75.dp, borderColor)),
+                            ) {
+                                Text(
+                                    text = colSum.toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontFamily = MonoNumeralFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .width(TOTAL_COL_WIDTH)
+                                .height(44.dp)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                .border(BorderStroke(0.75.dp, borderColor)),
+                        ) {
+                            Text(
+                                text = grandTotal.toString(),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontFamily = MonoNumeralFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // Sticky Grand Total Footer Bar

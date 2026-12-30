@@ -43,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +51,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -100,7 +102,7 @@ fun PdfExportScreen(
     onSharePdf: () -> Unit,
     onOpenPdf: () -> Unit,
     onPrintPdf: () -> Unit,
-    onSaveHeader: (IncentiveReportEntity) -> Unit,
+    onSaveHeader: (IncentiveReportEntity, Boolean) -> Unit,
     onDismissDownloadBanner: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -491,8 +493,8 @@ fun PdfExportScreen(
                             Spacer(Modifier.height(12.dp))
                             ReportHeaderForm(
                                 report = report,
-                                onSave = { updated ->
-                                    onSaveHeader(updated)
+                                onSave = { updated, syncAll ->
+                                    onSaveHeader(updated, syncAll)
                                     showHeaderEditor = false
                                 },
                             )
@@ -514,19 +516,38 @@ fun PdfExportScreen(
 @Composable
 private fun ReportHeaderForm(
     report: IncentiveReportEntity,
-    onSave: (IncentiveReportEntity) -> Unit,
+    onSave: (IncentiveReportEntity, Boolean) -> Unit,
 ) {
-    var orgTitle by remember(report.id) { mutableStateOf(report.organizationTitle) }
-    var schemeTitle by remember(report.id) { mutableStateOf(report.schemeTitle) }
-    var phcName by remember(report.id) { mutableStateOf(report.phcName) }
-    var monthName by remember(report.id) { mutableStateOf(report.monthName) }
-    var year by remember(report.id) { mutableStateOf(report.year) }
-    var leftTitle by remember(report.id) { mutableStateOf(report.leftSignatoryTitle) }
-    var leftPlace by remember(report.id) { mutableStateOf(report.leftSignatoryPlace) }
-    var rightTitle by remember(report.id) { mutableStateOf(report.rightSignatoryTitle) }
-    var rightPlace by remember(report.id) { mutableStateOf(report.rightSignatoryPlace) }
+    var orgTitle by remember(report.id, report.organizationTitle) { mutableStateOf(report.organizationTitle) }
+    var schemeTitle by remember(report.id, report.schemeTitle) { mutableStateOf(report.schemeTitle) }
+    var phcName by remember(report.id, report.phcName) { mutableStateOf(report.phcName) }
+    var monthName by remember(report.id, report.monthName) { mutableStateOf(report.monthName) }
+    var year by remember(report.id, report.year) { mutableStateOf(report.year) }
+    var leftTitle by remember(report.id, report.leftSignatoryTitle) { mutableStateOf(report.leftSignatoryTitle) }
+    var leftPlace by remember(report.id, report.leftSignatoryPlace) { mutableStateOf(report.leftSignatoryPlace) }
+    var rightTitle by remember(report.id, report.rightSignatoryTitle) { mutableStateOf(report.rightSignatoryTitle) }
+    var rightPlace by remember(report.id, report.rightSignatoryPlace) { mutableStateOf(report.rightSignatoryPlace) }
+    var syncMonthToAll by remember { mutableStateOf(true) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Quick Select Month:",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            DefaultReportSeed.months.forEach { m ->
+                FilterChip(
+                    selected = monthName.equals(m, ignoreCase = true),
+                    onClick = { monthName = m },
+                    label = { Text(text = m, fontFamily = DevanagariFontFamily) },
+                )
+            }
+        }
+
         OutlinedTextField(
             value = orgTitle,
             onValueChange = { orgTitle = it },
@@ -587,6 +608,33 @@ private fun ReportHeaderForm(
             )
         }
 
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { syncMonthToAll = !syncMonthToAll },
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Apply month & year to all 3 reports",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = syncMonthToAll,
+                    onCheckedChange = { syncMonthToAll = it },
+                )
+            }
+        }
+
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -628,6 +676,7 @@ private fun ReportHeaderForm(
                         rightSignatoryTitle = rightTitle.trim(),
                         rightSignatoryPlace = rightPlace.trim(),
                     ),
+                    syncMonthToAll,
                 )
             },
             colors = ButtonDefaults.buttonColors(
@@ -738,7 +787,7 @@ private fun PdfInteractiveLightbox(
                     .padding(bottom = 32.dp),
             ) {
                 Text(
-                    text = "Pinch to zoom • Drag to examine 27 activity columns",
+                    text = "Pinch to zoom • Drag to examine 30 activity columns",
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

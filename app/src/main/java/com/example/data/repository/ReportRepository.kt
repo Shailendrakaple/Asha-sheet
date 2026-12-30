@@ -20,16 +20,13 @@ class ReportRepository(private val dao: ReportDao) {
 
     suspend fun ensureSeeded(): Long {
         ensureCustomWorksSeeded()
-        if (dao.getReportCount() == 0) {
+        val existing = dao.getAllReports()
+        if (existing.isEmpty()) {
             val reportId = dao.insertReport(DefaultReportSeed.createInitialReport())
             dao.insertWorkers(DefaultReportSeed.createInitialWorkers(reportId))
             return reportId
-        } else {
-            val allWorkers = dao.getAllWorkers()
-            val resetWorkers = allWorkers.map { it.withAllZero() }
-            dao.updateWorkers(resetWorkers)
-            return -1L
         }
+        return existing.maxByOrNull { it.updatedAt }?.id ?: existing.first().id
     }
 
     suspend fun updateReport(report: IncentiveReportEntity) {
@@ -157,13 +154,12 @@ class ReportRepository(private val dao: ReportDao) {
             val reportId = dao.insertExtraMoneyReport(com.example.data.local.ExtraMoneySeed.createInitialReport())
             dao.insertExtraMoneyRecords(com.example.data.local.ExtraMoneySeed.createInitialRecords(reportId))
             return reportId
-        } else {
-            val records = dao.getExtraMoneyRecordsOnce(existing.id)
-            val zeroed = records.map { it.withAllZero() }
-            dao.updateExtraMoneyRecords(zeroed)
-            return existing.id
         }
+        return existing.id
     }
+
+    suspend fun getLatestExtraMoneyReportOnce(): ExtraMoneyReportEntity? =
+        dao.getLatestExtraMoneyReportOnce()
 
     suspend fun updateExtraMoneyReport(report: ExtraMoneyReportEntity) {
         dao.updateExtraMoneyReport(report.copy(updatedAt = System.currentTimeMillis()))
@@ -271,13 +267,12 @@ class ReportRepository(private val dao: ReportDao) {
             val reportId = dao.insertHeadwiseReport(HeadwiseReportSeed.createInitialReport())
             dao.insertHeadwiseRecords(HeadwiseReportSeed.createInitialRecords(reportId))
             return reportId
-        } else {
-            val records = dao.getHeadwiseRecordsOnce(existing.id)
-            val zeroed = records.map { it.withAllZero() }
-            dao.updateHeadwiseRecords(zeroed)
-            return existing.id
         }
+        return existing.id
     }
+
+    suspend fun getLatestHeadwiseReportOnce(): HeadwiseReportEntity? =
+        dao.getLatestHeadwiseReportOnce()
 
     suspend fun updateHeadwiseReport(report: HeadwiseReportEntity) {
         dao.updateHeadwiseReport(report.copy(updatedAt = System.currentTimeMillis()))
@@ -386,18 +381,38 @@ class ReportRepository(private val dao: ReportDao) {
 
     suspend fun ensureCustomWorksSeeded() {
         val existing = dao.getCustomWorksOnce()
-        if (existing.isEmpty()) {
+        val hasAllReports = existing.any { it.reportType == com.example.data.local.ReportWorkSection.MONTHLY.key } &&
+            existing.any { it.reportType == com.example.data.local.ReportWorkSection.EXTRA_MONEY.key } &&
+            existing.any { it.reportType == com.example.data.local.ReportWorkSection.HEADWISE.key }
+        if (existing.isEmpty() || (!hasAllReports && existing.all { it.isDefault })) {
+            dao.deleteAllCustomWorks()
             dao.insertCustomWorks(createDefaultCustomWorks())
+            return
+        }
+        val existingMonthly = existing.filter { it.reportType == com.example.data.local.ReportWorkSection.MONTHLY.key }
+        if (existingMonthly.isNotEmpty() && existingMonthly.all { it.isDefault }) {
+            val defaultMonthly = createDefaultCustomWorksForReport(com.example.data.local.ReportWorkSection.MONTHLY.key)
+            val missing = defaultMonthly.filter { def -> existingMonthly.none { it.name == def.name } }
+            if (missing.isNotEmpty()) {
+                dao.insertCustomWorks(missing)
+            }
         }
     }
 
-    suspend fun addCustomWork(name: String, rate: Int, category: String, unitLabel: String): Long {
+    suspend fun addCustomWork(
+        name: String,
+        rate: Int,
+        category: String,
+        unitLabel: String,
+        reportType: String = com.example.data.local.ReportWorkSection.MONTHLY.key,
+    ): Long {
         return dao.insertCustomWork(
             CustomWorkEntity(
                 name = name.trim(),
                 rate = rate.coerceAtLeast(0),
                 category = category.trim().ifEmpty { "General" },
                 unitLabel = unitLabel.trim().ifEmpty { "Per Activity" },
+                reportType = reportType,
             ),
         )
     }
@@ -415,56 +430,149 @@ class ReportRepository(private val dao: ReportDao) {
         dao.insertCustomWorks(createDefaultCustomWorks())
     }
 
-    private fun createDefaultCustomWorks(): List<CustomWorkEntity> = listOf(
-        CustomWorkEntity(
-            name = "Fixed Regular Activity",
-            rate = 2000,
-            category = "Fixed Monthly",
-            unitLabel = "Per Month",
-            isDefault = true,
-        ),
-        CustomWorkEntity(
-            name = "State Govt Extra Allowance",
-            rate = 5000,
-            category = "Special Grant",
-            unitLabel = "Per Month",
-            isDefault = true,
-        ),
-        CustomWorkEntity(
-            name = "Information & Report Compilation (MIS)",
-            rate = 3050,
-            category = "Reporting",
-            unitLabel = "Per Month",
-            isDefault = true,
-        ),
-        CustomWorkEntity(
-            name = "COVID / Field Health Survey Duty",
-            rate = 500,
-            category = "Field Duty",
-            unitLabel = "Per Session",
-            isDefault = true,
-        ),
-        CustomWorkEntity(
-            name = "VHNC Meeting Attendance",
-            rate = 525,
-            category = "Meeting",
-            unitLabel = "Per Meeting",
-            isDefault = true,
-        ),
-        CustomWorkEntity(
-            name = "VHND / UHND Session Attendance",
-            rate = 600,
-            category = "Immunization",
-            unitLabel = "Per Session",
-            isDefault = true,
-        ),
-        CustomWorkEntity(
-            name = "PHC Monthly Review Meeting",
-            rate = 325,
-            category = "Monthly Meeting",
-            unitLabel = "Per Meeting",
-            isDefault = true,
-        ),
-    )
+    suspend fun resetReportWorksToDefault(reportType: String) {
+        dao.deleteCustomWorksByReportType(reportType)
+        dao.insertCustomWorks(createDefaultCustomWorksForReport(reportType))
+    }
+
+    companion object {
+        fun createDefaultCustomWorksForReport(reportType: String): List<CustomWorkEntity> {
+            return createDefaultCustomWorks().filter { it.reportType == reportType }
+        }
+
+        fun createDefaultCustomWorks(): List<CustomWorkEntity> {
+            val monthlyNhmWorks = com.example.data.model.IncentiveField.entries.map { field ->
+                val defaultRate = if (field == com.example.data.model.IncentiveField.AROGYA_VARDHINI) {
+                    1000
+                } else {
+                    field.rateStep
+                }
+                val unit = when {
+                    field.rateLabel.contains("child", ignoreCase = true) -> "Per Child"
+                    field.rateLabel.contains("case", ignoreCase = true) -> "Per Case"
+                    field.rateLabel.contains("visit", ignoreCase = true) -> "Per Visit"
+                    field.rateLabel.contains("dose", ignoreCase = true) -> "Per Dose"
+                    field.rateLabel.contains("sample", ignoreCase = true) -> "Per Sample"
+                    field.rateLabel.contains("slide", ignoreCase = true) -> "Per Slide"
+                    field.rateLabel.contains("meet", ignoreCase = true) -> "Per Meeting"
+                    field.rateLabel.contains("quarter", ignoreCase = true) -> "Per Quarter"
+                    field == com.example.data.model.IncentiveField.VHND -> "Per Session"
+                    else -> "Per Month"
+                }
+                CustomWorkEntity(
+                    name = field.shortLabel,
+                    rate = defaultRate,
+                    category = field.group.shortTitle,
+                    unitLabel = unit,
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.MONTHLY.key,
+                )
+            }
+
+            val extraMoneyWorks = listOf(
+                CustomWorkEntity(
+                    name = "Information & Report Compilation (MIS)",
+                    rate = 3050,
+                    category = "State Allowance",
+                    unitLabel = "Per Month",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.EXTRA_MONEY.key,
+                ),
+                CustomWorkEntity(
+                    name = "VHNC Meeting Attendance",
+                    rate = 525,
+                    category = "Meeting",
+                    unitLabel = "Per Meeting",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.EXTRA_MONEY.key,
+                ),
+                CustomWorkEntity(
+                    name = "VHND / UHND Session Attendance",
+                    rate = 600,
+                    category = "Immunization",
+                    unitLabel = "Per Session",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.EXTRA_MONEY.key,
+                ),
+                CustomWorkEntity(
+                    name = "PHC Monthly Review Meeting",
+                    rate = 325,
+                    category = "Meeting",
+                    unitLabel = "Per Meeting",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.EXTRA_MONEY.key,
+                ),
+                CustomWorkEntity(
+                    name = "COVID / Field Health Survey Duty",
+                    rate = 500,
+                    category = "Field Duty",
+                    unitLabel = "Per Session",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.EXTRA_MONEY.key,
+                ),
+                CustomWorkEntity(
+                    name = "State Govt Extra Allowance Increase",
+                    rate = 5000,
+                    category = "State Grant",
+                    unitLabel = "Per Month",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.EXTRA_MONEY.key,
+                ),
+            )
+
+            val headwiseWorks = listOf(
+                CustomWorkEntity(
+                    name = "Info & Report Compilation (MIS Head)",
+                    rate = 3050,
+                    category = "Head 1 • MIS",
+                    unitLabel = "Per Month",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.HEADWISE.key,
+                ),
+                CustomWorkEntity(
+                    name = "VHNC Meeting Head",
+                    rate = 525,
+                    category = "Head 2 • VHNC",
+                    unitLabel = "Per Meeting",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.HEADWISE.key,
+                ),
+                CustomWorkEntity(
+                    name = "VHND / UHND Session Head",
+                    rate = 600,
+                    category = "Head 3 • VHND",
+                    unitLabel = "Per Session",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.HEADWISE.key,
+                ),
+                CustomWorkEntity(
+                    name = "PHC Monthly Meeting Head",
+                    rate = 325,
+                    category = "Head 4 • PHC",
+                    unitLabel = "Per Meeting",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.HEADWISE.key,
+                ),
+                CustomWorkEntity(
+                    name = "COVID / Survey Duty Head",
+                    rate = 500,
+                    category = "Head 5 • Duty",
+                    unitLabel = "Per Session",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.HEADWISE.key,
+                ),
+                CustomWorkEntity(
+                    name = "State Govt Additional Honorarium",
+                    rate = 5000,
+                    category = "State Grant",
+                    unitLabel = "Per Month",
+                    isDefault = true,
+                    reportType = com.example.data.local.ReportWorkSection.HEADWISE.key,
+                ),
+            )
+
+            return monthlyNhmWorks + extraMoneyWorks + headwiseWorks
+        }
+    }
 }
 

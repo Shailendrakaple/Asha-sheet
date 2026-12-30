@@ -5,10 +5,11 @@ enum class ActivityGroup(
     val shortTitle: String,
     val accentHex: Long,
 ) {
-    FIX_REGULAR("FIX REGULAR ACTIVITY-2000/-", "Fixed ₹2000", 0xFF0E5A4F),
+    FIX_REGULAR("FIX REGULAR ACTIVITY-2000/", "Fixed ₹2000", 0xFF0E5A4F),
     RI_ACTIVITY("RI Activity", "RI Activity", 0xFF1D5E96),
     CHILD_HEALTH("Child Health Activity", "Child Health", 0xFF2E6F40),
     MOTHER_HEALTH("Mother Health Activity", "Mother Health", 0xFFB8542A),
+    NCD_ACTIVITY("NCD Activity", "NCD Activity", 0xFF9E3B6B),
     RKSK("RKSK", "RKSK", 0xFF7B438A),
     FP_ACTIVITY("FP Activity", "FP Activity", 0xFF0F6B7A),
     NTEP("NTEP", "NTEP (TB)", 0xFF8C5319),
@@ -137,11 +138,25 @@ enum class IncentiveField(
         rateStep = 50,
         defaultMonthlyAmount = 50,
     ),
+    MAA_MEETING(
+        pdfHeader = "MAA Meeting-100/- quartarly",
+        shortLabel = "MAA Meeting",
+        rateLabel = "₹100 quarterly",
+        group = ActivityGroup.MOTHER_HEALTH,
+        rateStep = 100,
+    ),
+    AAYUSHMAN_CARD(
+        pdfHeader = "aayushman card 5/-",
+        shortLabel = "Aayushman Card",
+        rateLabel = "₹5 / card",
+        group = ActivityGroup.MOTHER_HEALTH,
+        rateStep = 5,
+    ),
     NCD_FOLLOWUP(
         pdfHeader = "NCD patient Followup 50/-",
         shortLabel = "NCD Patient Followup",
         rateLabel = "₹50 / case",
-        group = ActivityGroup.MOTHER_HEALTH,
+        group = ActivityGroup.NCD_ACTIVITY,
         rateStep = 50,
     ),
     MENSTRUAL_HYGIENE(
@@ -152,7 +167,7 @@ enum class IncentiveField(
         rateStep = 50,
     ),
     KISHOR_BAITHAK(
-        pdfHeader = "Kishor Baithak-50/-quartarly",
+        pdfHeader = "Kishor Baithak-50/- quartarly",
         shortLabel = "Kishor Baithak",
         rateLabel = "₹50 quarterly",
         group = ActivityGroup.RKSK,
@@ -174,7 +189,7 @@ enum class IncentiveField(
         rateStep = 150,
     ),
     ESB_2_YEAR_GAP(
-        pdfHeader = "ESB- 2 Year Gap-500/-",
+        pdfHeader = "ESB - 2 Year Gap - 500/-",
         shortLabel = "ESB 2 Year Gap",
         rateLabel = "₹500 / case",
         group = ActivityGroup.FP_ACTIVITY,
@@ -221,6 +236,13 @@ enum class IncentiveField(
         rateLabel = "Up to ₹1000",
         group = ActivityGroup.OTHER,
         rateStep = 50,
+    ),
+    ABHA_CARD(
+        pdfHeader = "Abha Card 10/-",
+        shortLabel = "Abha Card",
+        rateLabel = "₹10 / card",
+        group = ActivityGroup.OTHER,
+        rateStep = 10,
     ),
     NRHM_FLEXIPOOL(
         pdfHeader = "NRHM Flexipool",

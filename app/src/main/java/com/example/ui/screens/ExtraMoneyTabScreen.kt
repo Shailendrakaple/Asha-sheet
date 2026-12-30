@@ -11,9 +11,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,18 +27,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -49,9 +50,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,14 +63,14 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -80,7 +79,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -91,8 +89,8 @@ import com.example.data.local.DefaultReportSeed
 import com.example.data.local.ExtraMoneyRecordEntity
 import com.example.data.local.ExtraMoneyReportEntity
 import com.example.pdf.PdfDownloadResult
-import com.example.pdf.PdfExportManager
 import com.example.ui.PdfPreviewState
+import com.example.ui.components.ChangeMonthYearDialog
 import com.example.ui.components.formatRupees
 import com.example.ui.theme.DevanagariFontFamily
 import com.example.ui.theme.MedicalAmberTertiary
@@ -100,8 +98,8 @@ import com.example.ui.theme.MedicalEmeraldSuccess
 import com.example.ui.theme.MonoNumeralFontFamily
 
 private enum class ExtraMoneySubTab(val label: String) {
-    REFILL("Refill & Edit"),
-    PDF_PREVIEW("PDF Preview & Export"),
+    REFILL("Workers"),
+    PDF_PREVIEW("PDF View"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,7 +112,7 @@ fun ExtraMoneyTabScreen(
     isExporting: Boolean,
     onSelectRecord: (Long) -> Unit,
     onStartSpeedyEntry: () -> Unit,
-    onUpdateHeader: (ExtraMoneyReportEntity) -> Unit,
+    onUpdateHeader: (ExtraMoneyReportEntity, Boolean) -> Unit,
     onApplyPresetAll: (Boolean) -> Unit,
     onResetToPdfBaseline: () -> Unit,
     onAddWorker: (String, Boolean) -> Unit,
@@ -126,10 +124,10 @@ fun ExtraMoneyTabScreen(
     onDismissDownloadBanner: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     var selectedSubTab by remember { mutableStateOf(ExtraMoneySubTab.REFILL) }
     var searchQuery by remember { mutableStateOf("") }
     var showEditHeaderDialog by remember { mutableStateOf(false) }
+    var showChangeMonthDialog by remember { mutableStateOf(false) }
     var showAddWorkerDialog by remember { mutableStateOf(false) }
     var showResetConfirmDialog by remember { mutableStateOf(false) }
     var showAutoSumBreakdown by remember { mutableStateOf(false) }
@@ -207,117 +205,134 @@ fun ExtraMoneyTabScreen(
             }
         }
 
-        // Header & KPI Stats Card
-        Card(
+        // Single Compact Header Summary + Mode Switcher
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            shape = RoundedCornerShape(16.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "State Govt Extra Allowance Report",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontFamily = DevanagariFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        report?.let { rep ->
-                            Text(
-                                text = "${rep.monthName} ${rep.year} • PHC ${rep.phcName}",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = DevanagariFontFamily,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = { showEditHeaderDialog = true },
-                            modifier = Modifier.testTag("btn_edit_extra_header"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Edit,
-                                contentDescription = "Edit Header",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        IconButton(
-                            onClick = { showResetConfirmDialog = true },
-                            modifier = Modifier.testTag("btn_reset_extra_baseline"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.RestartAlt,
-                                contentDescription = "Reset to Baseline",
-                                tint = MedicalAmberTertiary,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // KPI Metric Pills
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    KpiStatBadge(
-                        label = "Total Disbursed",
-                        value = formatRupees(grandTotal),
-                        color = MedicalEmeraldSuccess,
-                    )
-                    KpiStatBadge(
-                        label = "Base Govt (Col 3)",
-                        value = formatRupees(totalBase),
-                        subtext = "$fullCount Full • $noVhndCount No-VHND",
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    KpiStatBadge(
-                        label = "Extra Honorarium (Col 4)",
-                        value = formatRupees(totalExtra),
-                        subtext = "₹5,000 / worker",
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    KpiStatBadge(
-                        label = "ASHA Workers",
-                        value = "${records.size}",
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Sub-Tab Switcher: Refill & Edit vs PDF Preview & Export
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    ExtraMoneySubTab.entries.forEachIndexed { index, tab ->
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = ExtraMoneySubTab.entries.size),
-                            onClick = { selectedSubTab = tab },
-                            selected = selectedSubTab == tab,
-                            colors = SegmentedButtonDefaults.colors(
-                                activeContainerColor = MaterialTheme.colorScheme.primary,
-                                activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                                inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selectedSubTab == tab) FontWeight.Bold else FontWeight.Medium,
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { showEditHeaderDialog = true }
+                                    .testTag("btn_edit_extra_header"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = report?.let { "${it.monthName} ${it.year} • ${it.phcName}" } ?: "Edit Header",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontFamily = DevanagariFontFamily,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = Icons.Filled.Edit,
+                                        contentDescription = "Edit Header",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { showChangeMonthDialog = true },
+                                modifier = Modifier.testTag("btn_change_extra_month"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CalendarMonth,
+                                    contentDescription = "Change Month & Year",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
+                        Text(
+                            text = "${records.count { it.totalAllowance > 0 }}/${records.size} filled • $fullCount Full",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = MonoNumeralFontFamily,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showAutoSumBreakdown = true }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .testTag("btn_extra_money_auto_sum_breakdown"),
+                    ) {
+                        Text(
+                            text = formatRupees(grandTotal),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontFamily = MonoNumeralFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "Tap for summary",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                ExtraMoneySubTab.entries.forEachIndexed { index, tab ->
+                    val label = if (tab == ExtraMoneySubTab.REFILL) "Workers (${records.size})" else tab.label
+                    SegmentedButton(
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = ExtraMoneySubTab.entries.size),
+                        onClick = { selectedSubTab = tab },
+                        selected = selectedSubTab == tab,
+                        colors = SegmentedButtonDefaults.colors(
+                            activeContainerColor = MaterialTheme.colorScheme.primary,
+                            activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                            inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                            inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selectedSubTab == tab) FontWeight.Bold else FontWeight.Medium,
+                        )
                     }
                 }
             }
@@ -325,136 +340,120 @@ fun ExtraMoneyTabScreen(
 
         when (selectedSubTab) {
             ExtraMoneySubTab.REFILL -> {
-                // Quick Bulk Presets & Search Bar
-                Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 2.dp)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Button(
-                            onClick = onStartSpeedyEntry,
-                            enabled = records.isNotEmpty(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                            contentPadding = ButtonDefaults.TextButtonContentPadding,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("btn_speedy_entry_extra"),
-                        ) {
-                            Icon(imageVector = Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Speedy Entry", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        }
-                        Button(
-                            onClick = { onApplyPresetAll(true) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                contentColor = MaterialTheme.colorScheme.primary,
-                            ),
-                            contentPadding = ButtonDefaults.TextButtonContentPadding,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text("All Full (₹10k)", style = MaterialTheme.typography.labelMedium)
-                        }
-                        Button(
-                            onClick = { onApplyPresetAll(false) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MedicalAmberTertiary.copy(alpha = 0.2f),
-                                contentColor = MedicalAmberTertiary,
-                            ),
-                            contentPadding = ButtonDefaults.TextButtonContentPadding,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text("All No-VHND (₹9.4k)", style = MaterialTheme.typography.labelMedium)
-                        }
-                        OutlinedButton(
-                            onClick = { showAddWorkerDialog = true },
-                            contentPadding = ButtonDefaults.TextButtonContentPadding,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Icon(imageVector = Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add ASHA", style = MaterialTheme.typography.labelMedium)
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 36.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "extra_actions_and_search") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Button(
+                                    onClick = onStartSpeedyEntry,
+                                    enabled = records.isNotEmpty(),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                    contentPadding = ButtonDefaults.TextButtonContentPadding,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("btn_speedy_entry_extra"),
+                                ) {
+                                    Icon(imageVector = Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Speedy Entry", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(
+                                    onClick = { onApplyPresetAll(true) },
+                                    contentPadding = ButtonDefaults.TextButtonContentPadding,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) {
+                                    Text("All ₹10k", style = MaterialTheme.typography.labelMedium)
+                                }
+                                OutlinedButton(
+                                    onClick = { onApplyPresetAll(false) },
+                                    contentPadding = ButtonDefaults.TextButtonContentPadding,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) {
+                                    Text("All ₹9.4k", style = MaterialTheme.typography.labelMedium)
+                                }
+                                OutlinedButton(
+                                    onClick = { showAddWorkerDialog = true },
+                                    contentPadding = ButtonDefaults.TextButtonContentPadding,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) {
+                                    Icon(imageVector = Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Add", style = MaterialTheme.typography.labelMedium)
+                                }
+                                IconButton(
+                                    onClick = { showResetConfirmDialog = true },
+                                    modifier = Modifier.testTag("btn_reset_extra_baseline"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.RestartAlt,
+                                        contentDescription = "Reset to Baseline",
+                                        tint = MedicalAmberTertiary,
+                                    )
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("search_extra_workers"),
+                                placeholder = { Text("Search ASHA name...", style = MaterialTheme.typography.bodySmall) },
+                                leadingIcon = { Icon(imageVector = Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { searchQuery = "" }) {
+                                            Icon(imageVector = Icons.Filled.Close, contentDescription = "Clear")
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                            )
                         }
                     }
 
-                    // Search text field
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                            .testTag("search_extra_workers"),
-                        placeholder = { Text("Search ASHA by name or Sr. No...", style = MaterialTheme.typography.bodySmall) },
-                        leadingIcon = { Icon(imageVector = Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(imageVector = Icons.Filled.Close, contentDescription = "Clear")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                    )
-
-                    // Worker list
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        item(key = "extra_money_auto_sum_card") {
-                            ExtraMoneyAutoSumCard(
-                                grandTotal = grandTotal,
-                                totalBase = totalBase,
-                                totalExtra = totalExtra,
-                                filledCount = records.count { it.totalAllowance > 0 },
-                                totalCount = records.size,
-                                onOpenBreakdown = { showAutoSumBreakdown = true },
-                            )
-                        }
-
-                        items(filteredRecords, key = { it.id }) { record ->
-                            ExtraMoneyWorkerCard(
-                                record = record,
-                                onClick = { onSelectRecord(record.id) },
-                            )
-                        }
-                        item {
-                            Spacer(modifier = Modifier.height(60.dp))
-                        }
+                    items(filteredRecords, key = { it.id }) { record ->
+                        ExtraMoneyWorkerCard(
+                            record = record,
+                            onClick = { onSelectRecord(record.id) },
+                        )
                     }
                 }
             }
 
             ExtraMoneySubTab.PDF_PREVIEW -> {
-                // PDF Preview and Download view
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    // Action Buttons Row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -468,7 +467,7 @@ fun ExtraMoneyTabScreen(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1.3f).heightIn(min = 48.dp).testTag("btn_download_extra_pdf"),
                         ) {
                             if (isExporting) {
@@ -488,7 +487,7 @@ fun ExtraMoneyTabScreen(
 
                         OutlinedButton(
                             onClick = onSharePdf,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         ) {
                             Icon(imageVector = Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -498,19 +497,12 @@ fun ExtraMoneyTabScreen(
 
                         OutlinedButton(
                             onClick = onPrintPdf,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         ) {
                             Icon(imageVector = Icons.Filled.Print, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Print")
-                        }
-
-                        IconButton(
-                            onClick = onRefreshPreview,
-                            modifier = Modifier.size(48.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
-                        ) {
-                            Icon(imageVector = Icons.Filled.Refresh, contentDescription = "Refresh", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
 
@@ -594,14 +586,31 @@ fun ExtraMoneyTabScreen(
         }
     }
 
+    // Quick Change Month Dialog
+    if (showChangeMonthDialog && report != null) {
+        ChangeMonthYearDialog(
+            reportLabel = "2. Extra Money • ${report.phcName}",
+            currentMonth = report.monthName,
+            currentYear = report.year,
+            onDismiss = { showChangeMonthDialog = false },
+            onConfirm = { newMonth, newYear, syncAll ->
+                showChangeMonthDialog = false
+                onUpdateHeader(
+                    report.copy(monthName = newMonth, year = newYear),
+                    syncAll,
+                )
+            },
+        )
+    }
+
     // Edit Header Dialog
     if (showEditHeaderDialog && report != null) {
         EditExtraHeaderDialog(
             report = report,
             onDismiss = { showEditHeaderDialog = false },
-            onConfirm = { updated ->
+            onConfirm = { updated, syncAll ->
                 showEditHeaderDialog = false
-                onUpdateHeader(updated)
+                onUpdateHeader(updated, syncAll)
             },
         )
     }
@@ -654,43 +663,6 @@ fun ExtraMoneyTabScreen(
             noVhndCount = noVhndCount,
             onDismiss = { showAutoSumBreakdown = false },
         )
-    }
-}
-
-@Composable
-private fun KpiStatBadge(
-    label: String,
-    value: String,
-    color: Color,
-    subtext: String? = null,
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(10.dp),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = MonoNumeralFontFamily,
-                fontWeight = FontWeight.Bold,
-                color = color,
-            )
-            if (subtext != null) {
-                Text(
-                    text = subtext,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
     }
 }
 
@@ -758,7 +730,7 @@ private fun ExtraMoneyWorkerCard(
 private fun EditExtraHeaderDialog(
     report: ExtraMoneyReportEntity,
     onDismiss: () -> Unit,
-    onConfirm: (ExtraMoneyReportEntity) -> Unit,
+    onConfirm: (ExtraMoneyReportEntity, Boolean) -> Unit,
 ) {
     var phcName by remember { mutableStateOf(report.phcName) }
     var monthName by remember { mutableStateOf(report.monthName) }
@@ -768,24 +740,36 @@ private fun EditExtraHeaderDialog(
     var leftPlace by remember { mutableStateOf(report.leftSignatoryPlace) }
     var rightTitle by remember { mutableStateOf(report.rightSignatoryTitle) }
     var rightPlace by remember { mutableStateOf(report.rightSignatoryPlace) }
+    var syncMonthToAll by remember { mutableStateOf(true) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit Extra Money Report Header & Signatures", style = MaterialTheme.typography.titleMedium) },
+        title = { Text("Edit Extra Money Header & Month", style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedTextField(
-                    value = phcName,
-                    onValueChange = { phcName = it },
-                    label = { Text("PHC Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                Text(
+                    text = "Quick Select Month:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    DefaultReportSeed.months.forEach { m ->
+                        FilterChip(
+                            selected = monthName.equals(m, ignoreCase = true),
+                            onClick = { monthName = m },
+                            label = { Text(text = m, fontFamily = DevanagariFontFamily) },
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -795,16 +779,50 @@ private fun EditExtraHeaderDialog(
                         onValueChange = { monthName = it },
                         label = { Text("Month") },
                         singleLine = true,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1.2f),
                     )
                     OutlinedTextField(
                         value = year,
-                        onValueChange = { year = it },
+                        onValueChange = { year = it.filter { ch -> ch.isDigit() }.take(4) },
                         label = { Text("Year") },
                         singleLine = true,
-                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(0.8f),
                     )
                 }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { syncMonthToAll = !syncMonthToAll },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Apply month & year to all 3 reports",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = syncMonthToAll,
+                            onCheckedChange = { syncMonthToAll = it },
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = phcName,
+                    onValueChange = { phcName = it },
+                    label = { Text("PHC Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 OutlinedTextField(
                     value = guideline,
                     onValueChange = { guideline = it },
@@ -841,6 +859,7 @@ private fun EditExtraHeaderDialog(
                             rightSignatoryTitle = rightTitle.trim(),
                             rightSignatoryPlace = rightPlace.trim(),
                         ),
+                        syncMonthToAll,
                     )
                 },
                 colors = ButtonDefaults.buttonColors(
@@ -920,116 +939,6 @@ private fun AddExtraWorkerDialog(
             }
         },
     )
-}
-
-
-
-@Composable
-private fun ExtraMoneyAutoSumCard(
-    grandTotal: Int,
-    totalBase: Int,
-    totalExtra: Int,
-    filledCount: Int,
-    totalCount: Int,
-    onOpenBreakdown: () -> Unit,
-) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, Color(0xFFD97706).copy(alpha = 0.35f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = Modifier.fillMaxWidth().testTag("extra_money_auto_sum_card"),
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFFEF3C7)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Calculate,
-                            contentDescription = null,
-                            tint = Color(0xFFD97706),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "Live Auto Sum",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "$filledCount/$totalCount filled",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = MonoNumeralFontFamily,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                FilledTonalButton(
-                    onClick = onOpenBreakdown,
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag("btn_extra_money_auto_sum_breakdown"),
-                ) {
-                    Text("Breakdown", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = "Base (Col 3): ${formatRupees(totalBase)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = MonoNumeralFontFamily,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "Extra (Col 4): ${formatRupees(totalExtra)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = MonoNumeralFontFamily,
-                        color = Color(0xFFD97706),
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "Total Disbursed (Col 5)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = formatRupees(grandTotal),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontFamily = MonoNumeralFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFD97706),
-                    )
-                }
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

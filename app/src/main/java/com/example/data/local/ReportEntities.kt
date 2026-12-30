@@ -56,6 +56,8 @@ data class AshaWorkerEntity(
     val jsyAnc: Int = 0,
     val jsyDelivery: Int = 0,
     val womanIfaTablet: Int = 50,
+    val maaMeeting: Int = 0,
+    val aayushmanCard: Int = 0,
     val ncdFollowup: Int = 0,
     val menstrualHygiene: Int = 0,
     val kishorBaithak: Int = 50,
@@ -68,17 +70,18 @@ data class AshaWorkerEntity(
     val newLeprosySearch: Int = 0,
     val malariaBs: Int = 0,
     val arogyaVardhini: Int = 0,
+    val abhaCard: Int = 0,
     val nrhmFlexipool: Int = 150,
 ) {
     val totalIncentive: Int
         get() = recordKeeping + monthlyPhcMeeting + vhnd + vhnc +
             ri1Year + ri15Year + ri5YearDpt +
             hbnc + hbyc + ifaSyrup + lbwChildVisit +
-            jsyAnc + jsyDelivery + womanIfaTablet + ncdFollowup +
-            menstrualHygiene + kishorBaithak +
+            jsyAnc + jsyDelivery + womanIfaTablet + maaMeeting + aayushmanCard +
+            ncdFollowup + menstrualHygiene + kishorBaithak +
             antara + ppicudPaiucd + esb2YearGap + esb3YearGap +
             tbSputum + newTbPatient + newLeprosySearch +
-            malariaBs + arogyaVardhini + nrhmFlexipool
+            malariaBs + arogyaVardhini + abhaCard + nrhmFlexipool
 
     fun getValue(field: IncentiveField): Int = when (field) {
         IncentiveField.RECORD_KEEPING -> recordKeeping
@@ -95,6 +98,8 @@ data class AshaWorkerEntity(
         IncentiveField.JSY_ANC -> jsyAnc
         IncentiveField.JSY_DELIVERY -> jsyDelivery
         IncentiveField.WOMAN_IFA_TABLET -> womanIfaTablet
+        IncentiveField.MAA_MEETING -> maaMeeting
+        IncentiveField.AAYUSHMAN_CARD -> aayushmanCard
         IncentiveField.NCD_FOLLOWUP -> ncdFollowup
         IncentiveField.MENSTRUAL_HYGIENE -> menstrualHygiene
         IncentiveField.KISHOR_BAITHAK -> kishorBaithak
@@ -107,6 +112,7 @@ data class AshaWorkerEntity(
         IncentiveField.NEW_LEPROSY_SEARCH -> newLeprosySearch
         IncentiveField.MALARIA_BS -> malariaBs
         IncentiveField.AROGYA_VARDHINI -> arogyaVardhini
+        IncentiveField.ABHA_CARD -> abhaCard
         IncentiveField.NRHM_FLEXIPOOL -> nrhmFlexipool
     }
 
@@ -127,6 +133,8 @@ data class AshaWorkerEntity(
             IncentiveField.JSY_ANC -> copy(jsyAnc = safe)
             IncentiveField.JSY_DELIVERY -> copy(jsyDelivery = safe)
             IncentiveField.WOMAN_IFA_TABLET -> copy(womanIfaTablet = safe)
+            IncentiveField.MAA_MEETING -> copy(maaMeeting = safe)
+            IncentiveField.AAYUSHMAN_CARD -> copy(aayushmanCard = safe)
             IncentiveField.NCD_FOLLOWUP -> copy(ncdFollowup = safe)
             IncentiveField.MENSTRUAL_HYGIENE -> copy(menstrualHygiene = safe)
             IncentiveField.KISHOR_BAITHAK -> copy(kishorBaithak = safe)
@@ -139,6 +147,7 @@ data class AshaWorkerEntity(
             IncentiveField.NEW_LEPROSY_SEARCH -> copy(newLeprosySearch = safe)
             IncentiveField.MALARIA_BS -> copy(malariaBs = safe)
             IncentiveField.AROGYA_VARDHINI -> copy(arogyaVardhini = safe)
+            IncentiveField.ABHA_CARD -> copy(abhaCard = safe)
             IncentiveField.NRHM_FLEXIPOOL -> copy(nrhmFlexipool = safe)
         }
     }
@@ -160,6 +169,8 @@ data class AshaWorkerEntity(
         jsyAnc = 0,
         jsyDelivery = 0,
         womanIfaTablet = 0,
+        maaMeeting = 0,
+        aayushmanCard = 0,
         ncdFollowup = 0,
         menstrualHygiene = 0,
         kishorBaithak = 0,
@@ -172,6 +183,7 @@ data class AshaWorkerEntity(
         newLeprosySearch = 0,
         malariaBs = 0,
         arogyaVardhini = 0,
+        abhaCard = 0,
         nrhmFlexipool = 0,
     )
 
@@ -192,6 +204,8 @@ data class AshaWorkerEntity(
         jsyAnc = 0,
         jsyDelivery = 0,
         womanIfaTablet = 0,
+        maaMeeting = 0,
+        aayushmanCard = 0,
         ncdFollowup = 0,
         menstrualHygiene = 0,
         kishorBaithak = 0,
@@ -204,6 +218,7 @@ data class AshaWorkerEntity(
         newLeprosySearch = 0,
         malariaBs = 0,
         arogyaVardhini = 0,
+        abhaCard = 0,
         nrhmFlexipool = 0,
     )
 }

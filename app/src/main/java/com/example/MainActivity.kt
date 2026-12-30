@@ -61,10 +61,12 @@ import com.example.ui.AppTab
 import com.example.ui.ReportViewModel
 import com.example.ui.components.AddWorkerDialog
 import com.example.ui.components.BulkRefillSheet
+import com.example.ui.components.ChangeMonthYearDialog
 import com.example.ui.components.NewMonthReportDialog
 import com.example.ui.components.ReportSwitcherSheet
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import com.example.ui.screens.AnalyticsScreen
 import com.example.ui.screens.AshaReportsHomeScreen
 import com.example.ui.screens.ExtraMoneyEntryScreen
 import com.example.ui.screens.ExtraMoneyTabScreen
@@ -80,6 +82,7 @@ import com.example.ui.theme.DevanagariFontFamily
 
 enum class AppScreen {
     HOME,
+    ANALYTICS,
     MONTHLY_REPORT,
     EXTRA_MONEY,
     HEADWISE_REPORT,
@@ -155,6 +158,7 @@ fun MonthlyReportApp(
     var selectedMainTab by remember { mutableStateOf(MainPageTab.MONTHLY_REPORT) }
     var showReportSwitcher by remember { mutableStateOf(false) }
     var showNewMonthDialog by remember { mutableStateOf(false) }
+    var showMonthlyChangeMonthDialog by remember { mutableStateOf(false) }
     var showAddWorkerDialog by remember { mutableStateOf(false) }
     var showBulkToolsSheet by remember { mutableStateOf(false) }
 
@@ -264,6 +268,36 @@ fun MonthlyReportApp(
                     },
                     onOpenSettings = { currentScreen = AppScreen.SETTINGS },
                     onSelectMonthYear = { month, year -> viewModel.updateReportMonthYear(month, year) },
+                    onOpenAnalytics = { currentScreen = AppScreen.ANALYTICS },
+                    onQuickOpenWorker = { workerId ->
+                        selectedMainTab = MainPageTab.MONTHLY_REPORT
+                        currentScreen = AppScreen.MONTHLY_REPORT
+                        viewModel.openWorkerEditor(workerId)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            AppScreen.ANALYTICS -> {
+                BackHandler { currentScreen = AppScreen.HOME }
+                AnalyticsScreen(
+                    workers = workers,
+                    extraMoneyRecords = extraMoneyRecords,
+                    headwiseRecords = headwiseRecords,
+                    onBack = { currentScreen = AppScreen.HOME },
+                    onOpenHome = { currentScreen = AppScreen.HOME },
+                    onOpenMonthlyReport = {
+                        selectedMainTab = MainPageTab.MONTHLY_REPORT
+                        currentScreen = AppScreen.MONTHLY_REPORT
+                    },
+                    onOpenExtraMoney = { currentScreen = AppScreen.EXTRA_MONEY },
+                    onOpenHeadwiseReport = { currentScreen = AppScreen.HEADWISE_REPORT },
+                    onOpenSettings = { currentScreen = AppScreen.SETTINGS },
+                    onOpenWorker = { workerId ->
+                        selectedMainTab = MainPageTab.MONTHLY_REPORT
+                        currentScreen = AppScreen.MONTHLY_REPORT
+                        viewModel.openWorkerEditor(workerId)
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -275,6 +309,11 @@ fun MonthlyReportApp(
                     workerCount = workers.size,
                     grandTotal = workers.sumOf { it.totalIncentive },
                     customWorks = customWorks,
+                    monthlyWorkers = workers,
+                    extraMoneyReport = extraMoneyReport,
+                    extraMoneyRecords = extraMoneyRecords,
+                    headwiseReport = headwiseReport,
+                    headwiseRecords = headwiseRecords,
                     onBack = { currentScreen = AppScreen.HOME },
                     onNavigateHome = { currentScreen = AppScreen.HOME },
                     onNavigateEntry = {
@@ -284,14 +323,28 @@ fun MonthlyReportApp(
                     onNavigateReport = { currentScreen = AppScreen.EXTRA_MONEY },
                     onNavigatePrint = { currentScreen = AppScreen.HEADWISE_REPORT },
                     onSaveHeader = viewModel::updateReportHeader,
+                    onChangeMonthYear = viewModel::updateReportMonthYear,
                     onClearAllZero = viewModel::resetVariablesToZero,
                     onRestoreSample = viewModel::restoreDefaultSample,
                     onZeroAllDataAcrossReports = viewModel::zeroAllDataAcrossReports,
                     onAddWorker = { showAddWorkerDialog = true },
+                    onAddMonthlyWorker = { name, applyFixed ->
+                        viewModel.addWorker(name = name, applyStandardFixed = applyFixed, openEditor = false)
+                    },
+                    onUpdateMonthlyWorker = viewModel::updateWorker,
+                    onDeleteMonthlyWorker = viewModel::deleteWorker,
+                    onAddExtraWorker = viewModel::addExtraWorker,
+                    onUpdateExtraWorker = viewModel::updateExtraRecord,
+                    onDeleteExtraWorker = viewModel::deleteExtraWorker,
+                    onAddHeadwiseWorker = viewModel::addHeadwiseWorker,
+                    onUpdateHeadwiseWorker = viewModel::updateHeadwiseRecord,
+                    onDeleteHeadwiseWorker = viewModel::deleteHeadwiseWorker,
                     onAddCustomWork = viewModel::addCustomWork,
+                    onAddCustomWorkForReport = viewModel::addCustomWorkForReport,
                     onUpdateCustomWork = viewModel::updateCustomWork,
                     onDeleteCustomWork = viewModel::deleteCustomWork,
                     onResetCustomWorks = viewModel::resetCustomWorksToDefault,
+                    onResetReportWorks = viewModel::resetReportWorksToDefault,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -310,6 +363,7 @@ fun MonthlyReportApp(
                         onNextWorker = { viewModel.navigateExtraRecordRelative(1) },
                         onSaveAndNext = viewModel::saveExtraRecordAndAdvance,
                         onDeleteWorker = viewModel::deleteExtraWorker,
+                        onAutoSave = viewModel::updateExtraRecord,
                     )
                 } else {
                     Scaffold(
@@ -334,24 +388,12 @@ fun MonthlyReportApp(
                                     }
                                 },
                                 title = {
-                                    Column {
-                                        Text(
-                                            text = "2. Extra Money",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                        extraMoneyReport?.let { rep ->
-                                            Text(
-                                                text = "${rep.monthName} ${rep.year} • PHC ${rep.phcName}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontFamily = DevanagariFontFamily,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
+                                    Text(
+                                        text = "2. Extra Money",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
                                 },
                                 actions = {
                                     IconButton(
@@ -412,6 +454,7 @@ fun MonthlyReportApp(
                                         onNextWorker = { viewModel.navigateExtraRecordRelative(1) },
                                         onSaveAndNext = viewModel::saveExtraRecordAndAdvance,
                                         onDeleteWorker = viewModel::deleteExtraWorker,
+                                        onAutoSave = viewModel::updateExtraRecord,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -458,6 +501,7 @@ fun MonthlyReportApp(
                         onNextWorker = { viewModel.navigateHeadwiseRecordRelative(1) },
                         onSaveAndNext = viewModel::saveHeadwiseRecordAndAdvance,
                         onDeleteWorker = viewModel::deleteHeadwiseWorker,
+                        onAutoSave = viewModel::updateHeadwiseRecord,
                     )
                 } else {
                     Scaffold(
@@ -482,24 +526,12 @@ fun MonthlyReportApp(
                                     }
                                 },
                                 title = {
-                                    Column {
-                                        Text(
-                                            text = "3. Headwise Report",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                        headwiseReport?.let { rep ->
-                                            Text(
-                                                text = "${rep.monthName} ${rep.year} • PHC ${rep.phcName}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontFamily = DevanagariFontFamily,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
+                                    Text(
+                                        text = "3. Headwise Report",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
                                 },
                                 actions = {
                                     IconButton(
@@ -560,6 +592,7 @@ fun MonthlyReportApp(
                                         onNextWorker = { viewModel.navigateHeadwiseRecordRelative(1) },
                                         onSaveAndNext = viewModel::saveHeadwiseRecordAndAdvance,
                                         onDeleteWorker = viewModel::deleteHeadwiseWorker,
+                                        onAutoSave = viewModel::updateHeadwiseRecord,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -631,24 +664,12 @@ fun MonthlyReportApp(
                                         }
                                     },
                                     title = {
-                                        Column {
-                                            Text(
-                                                text = "1. Monthly Report",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                            activeReport?.let { rep ->
-                                                Text(
-                                                    text = rep.displayTitle,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontFamily = DevanagariFontFamily,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                        }
+                                        Text(
+                                            text = "1. Monthly Report",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
                                     },
                                     actions = {
                                         IconButton(
@@ -731,6 +752,7 @@ fun MonthlyReportApp(
                                                     workers.firstOrNull()?.let { viewModel.openWorkerEditor(it.id) }
                                                 },
                                                 onOpenReportSwitcher = { showReportSwitcher = true },
+                                                onOpenChangeMonth = { showMonthlyChangeMonthDialog = true },
                                                 onOpenBulkTools = { showBulkToolsSheet = true },
                                                 onUpdateCell = viewModel::updateWorkerField,
                                                 onRefreshPreview = viewModel::refreshPdfPreview,
@@ -784,6 +806,7 @@ fun MonthlyReportApp(
                                                 workers.firstOrNull()?.let { viewModel.openWorkerEditor(it.id) }
                                             },
                                             onOpenReportSwitcher = { showReportSwitcher = true },
+                                            onOpenChangeMonth = { showMonthlyChangeMonthDialog = true },
                                             onOpenBulkTools = { showBulkToolsSheet = true },
                                             onUpdateCell = viewModel::updateWorkerField,
                                             onRefreshPreview = viewModel::refreshPdfPreview,
@@ -843,6 +866,22 @@ fun MonthlyReportApp(
             },
             onDeleteReport = viewModel::deleteReport,
             onCreateNewMonth = { showNewMonthDialog = true },
+            onEditCurrentMonth = { showMonthlyChangeMonthDialog = true },
+        )
+    }
+
+    if (showMonthlyChangeMonthDialog && activeReport != null) {
+        val current = activeReport!!
+        ChangeMonthYearDialog(
+            reportLabel = "1. Monthly Report • ${current.phcName}",
+            currentMonth = current.monthName,
+            currentYear = current.year,
+            onDismiss = { showMonthlyChangeMonthDialog = false },
+            onConfirm = { newMonth, newYear, applyToAll ->
+                showMonthlyChangeMonthDialog = false
+                viewModel.updateReportMonthYear(newMonth, newYear, applyToAll)
+            },
+            onOpenSavedSheets = { showReportSwitcher = true },
         )
     }
 

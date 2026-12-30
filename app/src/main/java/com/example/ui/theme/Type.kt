@@ -8,25 +8,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val JakartaFontFamily = FontFamily(
-    Font(R.font.outfit, FontWeight.Normal),
-    Font(R.font.outfit, FontWeight.Medium),
-    Font(R.font.outfit, FontWeight.SemiBold),
-    Font(R.font.outfit, FontWeight.Bold),
+val RobotoFontFamily = FontFamily(
+    Font(R.font.roboto, FontWeight.Normal),
+    Font(R.font.roboto, FontWeight.Medium),
+    Font(R.font.roboto, FontWeight.SemiBold),
+    Font(R.font.roboto, FontWeight.Bold),
 )
 
-val DevanagariFontFamily = FontFamily(
-    Font(R.font.inter, FontWeight.Normal),
-    Font(R.font.inter, FontWeight.Medium),
-    Font(R.font.inter, FontWeight.SemiBold),
-    Font(R.font.inter, FontWeight.Bold),
-)
+val JakartaFontFamily = RobotoFontFamily
 
-val MonoNumeralFontFamily = FontFamily(
-    Font(R.font.roboto_mono, FontWeight.Normal),
-    Font(R.font.roboto_mono, FontWeight.Medium),
-    Font(R.font.roboto_mono, FontWeight.Bold),
-)
+val DevanagariFontFamily = RobotoFontFamily
+
+val MonoNumeralFontFamily = RobotoFontFamily
 
 val AppTypography = Typography(
     displayLarge = TextStyle(

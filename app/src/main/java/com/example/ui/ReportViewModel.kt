@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.app.Application
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -14,6 +15,7 @@ import com.example.data.repository.ReportRepository
 import com.example.pdf.PdfDownloadResult
 import com.example.pdf.PdfExportManager
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 sealed interface PdfPreviewState {
@@ -44,7 +47,12 @@ class ReportViewModel(
     private val repository: ReportRepository,
 ) : ViewModel() {
 
-    private val _selectedReportId = MutableStateFlow<Long?>(null)
+    private val prefs by lazy {
+        app.getSharedPreferences("asha_report_prefs", Context.MODE_PRIVATE)
+    }
+    private val _selectedReportId = MutableStateFlow<Long?>(
+        prefs.getLong("selected_report_id", -1L).takeIf { it > 0L },
+    )
     private val _activeTab = MutableStateFlow(AppTab.REFILL)
     val activeTab: StateFlow<AppTab> = _activeTab.asStateFlow()
 
@@ -152,8 +160,9 @@ class ReportViewModel(
     init {
         viewModelScope.launch {
             val seededId = repository.ensureSeeded()
-            if (seededId > 0L) {
+            if (_selectedReportId.value == null && seededId > 0L) {
                 _selectedReportId.value = seededId
+                prefs.edit().putLong("selected_report_id", seededId).apply()
             }
             repository.ensureExtraMoneySeeded()
             repository.ensureHeadwiseReportSeeded()
@@ -187,6 +196,7 @@ class ReportViewModel(
 
     fun selectReport(reportId: Long) {
         _selectedReportId.value = reportId
+        prefs.edit().putLong("selected_report_id", reportId).apply()
         _selectedWorkerId.value = null
         _lastDownload.value = null
         if (_activeTab.value == AppTab.EXPORT) {
@@ -194,34 +204,74 @@ class ReportViewModel(
         }
     }
 
-    fun updateReportHeader(updated: IncentiveReportEntity) {
+    fun updateReportHeader(
+        updated: IncentiveReportEntity,
+        syncMonthToAll: Boolean = false,
+    ) {
         viewModelScope.launch {
-            repository.updateReport(updated)
-            _statusMessage.value = "Report header updated"
-            refreshPdfPreview()
+            val cleanMonth = updated.monthName.trim()
+            val cleanYear = updated.year.trim()
+            var updatedExtra: com.example.data.local.ExtraMoneyReportEntity? = null
+            var updatedHeadwise: com.example.data.local.HeadwiseReportEntity? = null
+            withContext(NonCancellable) {
+                repository.updateReport(updated)
+                if (syncMonthToAll && cleanMonth.isNotEmpty() && cleanYear.isNotEmpty()) {
+                    val extraBase = extraMoneyReport.value ?: repository.getLatestExtraMoneyReportOnce()
+                    val headwiseBase = headwiseReport.value ?: repository.getLatestHeadwiseReportOnce()
+                    updatedExtra = extraBase?.copy(monthName = cleanMonth, year = cleanYear)
+                    updatedHeadwise = headwiseBase?.copy(monthName = cleanMonth, year = cleanYear)
+                    updatedExtra?.let { repository.updateExtraMoneyReport(it) }
+                    updatedHeadwise?.let { repository.updateHeadwiseReport(it) }
+                }
+            }
+            refreshPdfPreviewFor(updated, force = true)
+            updatedExtra?.let { refreshExtraMoneyPdfPreviewFor(it, force = false) }
+            updatedHeadwise?.let { refreshHeadwisePdfPreviewFor(it, force = false) }
+            _statusMessage.value = if (syncMonthToAll && cleanMonth.isNotEmpty() && cleanYear.isNotEmpty()) {
+                "Updated header & synced $cleanMonth $cleanYear across all 3 reports"
+            } else {
+                "Report header updated"
+            }
         }
     }
 
-    fun updateReportMonthYear(month: String, year: String) {
-        activeReport.value?.let { current ->
-            viewModelScope.launch {
-                repository.updateReport(current.copy(monthName = month, year = year))
-                refreshPdfPreview()
+    fun updateReportMonthYear(
+        month: String,
+        year: String,
+        applyToAllReports: Boolean = true,
+    ) {
+        val cleanMonth = month.trim()
+        val cleanYear = year.trim()
+        if (cleanMonth.isEmpty() || cleanYear.isEmpty()) return
+
+        viewModelScope.launch {
+            var updatedMonthly: IncentiveReportEntity? = null
+            var updatedExtra: com.example.data.local.ExtraMoneyReportEntity? = null
+            var updatedHeadwise: com.example.data.local.HeadwiseReportEntity? = null
+
+            withContext(NonCancellable) {
+                updatedMonthly = activeReport.value?.copy(monthName = cleanMonth, year = cleanYear)
+                updatedMonthly?.let { repository.updateReport(it) }
+
+                if (applyToAllReports) {
+                    val extraBase = extraMoneyReport.value ?: repository.getLatestExtraMoneyReportOnce()
+                    val headwiseBase = headwiseReport.value ?: repository.getLatestHeadwiseReportOnce()
+                    updatedExtra = extraBase?.copy(monthName = cleanMonth, year = cleanYear)
+                    updatedHeadwise = headwiseBase?.copy(monthName = cleanMonth, year = cleanYear)
+                    updatedExtra?.let { repository.updateExtraMoneyReport(it) }
+                    updatedHeadwise?.let { repository.updateHeadwiseReport(it) }
+                }
+            }
+
+            updatedMonthly?.let { refreshPdfPreviewFor(it, force = false) }
+            updatedExtra?.let { refreshExtraMoneyPdfPreviewFor(it, force = false) }
+            updatedHeadwise?.let { refreshHeadwisePdfPreviewFor(it, force = false) }
+            _statusMessage.value = if (applyToAllReports) {
+                "Updated month to $cleanMonth $cleanYear in all 3 reports"
+            } else {
+                "Updated Monthly Report to $cleanMonth $cleanYear"
             }
         }
-        extraMoneyReport.value?.let { currentExtra ->
-            viewModelScope.launch {
-                repository.updateExtraMoneyReport(currentExtra.copy(monthName = month, year = year))
-                refreshExtraMoneyPdfPreview()
-            }
-        }
-        headwiseReport.value?.let { currentHeadwise ->
-            viewModelScope.launch {
-                repository.updateHeadwiseReport(currentHeadwise.copy(monthName = month, year = year))
-                refreshHeadwisePdfPreview()
-            }
-        }
-        _statusMessage.value = "Updated period to $month $year"
     }
 
     fun createNewMonthReport(
@@ -240,6 +290,7 @@ class ReportViewModel(
                 mode = mode,
             )
             _selectedReportId.value = newId
+            prefs.edit().putLong("selected_report_id", newId).apply()
             _selectedWorkerId.value = null
             _lastDownload.value = null
             _statusMessage.value = "Created sheet for $monthName $year"
@@ -252,9 +303,12 @@ class ReportViewModel(
             return
         }
         viewModelScope.launch {
-            repository.deleteReport(reportId)
+            withContext(NonCancellable) {
+                repository.deleteReport(reportId)
+            }
             if (_selectedReportId.value == reportId) {
                 _selectedReportId.value = null
+                prefs.edit().remove("selected_report_id").apply()
             }
             _statusMessage.value = "Report deleted"
         }
@@ -262,23 +316,32 @@ class ReportViewModel(
 
     fun updateWorker(worker: AshaWorkerEntity) {
         viewModelScope.launch {
-            repository.updateWorker(worker)
+            withContext(NonCancellable) {
+                repository.updateWorker(worker)
+            }
         }
     }
 
     fun updateWorkerField(worker: AshaWorkerEntity, field: IncentiveField, newValue: Int) {
         viewModelScope.launch {
-            repository.updateWorker(worker.withValue(field, newValue))
+            withContext(NonCancellable) {
+                repository.updateWorker(worker.withValue(field, newValue))
+            }
         }
     }
 
-    fun addWorker(name: String, applyStandardFixed: Boolean) {
+    fun addWorker(name: String, applyStandardFixed: Boolean, openEditor: Boolean = true) {
         val reportId = activeReport.value?.id ?: return
         if (name.isBlank()) return
         viewModelScope.launch {
-            val newId = repository.addWorker(reportId, name, applyStandardFixed)
+            val newId = withContext(NonCancellable) {
+                repository.addWorker(reportId, name, applyStandardFixed)
+            }
             _statusMessage.value = "Added $name"
-            _selectedWorkerId.value = newId
+            if (openEditor) {
+                _selectedWorkerId.value = newId
+            }
+            refreshPdfPreview()
         }
     }
 
@@ -287,8 +350,11 @@ class ReportViewModel(
             if (_selectedWorkerId.value == worker.id) {
                 _selectedWorkerId.value = null
             }
-            repository.deleteWorkerAndRenumber(worker)
+            withContext(NonCancellable) {
+                repository.deleteWorkerAndRenumber(worker)
+            }
             _statusMessage.value = "Removed ${worker.ashaName}"
+            refreshPdfPreview()
         }
     }
 
@@ -321,7 +387,14 @@ class ReportViewModel(
     }
 
     fun refreshPdfPreview() {
-        val report = activeReport.value ?: return
+        activeReport.value?.let { refreshPdfPreviewFor(it, force = true) }
+    }
+
+    private fun refreshPdfPreviewFor(
+        report: IncentiveReportEntity,
+        force: Boolean = true,
+    ) {
+        if (!force && _pdfPreviewState.value is PdfPreviewState.Idle) return
         val currentWorkers = workers.value
         viewModelScope.launch {
             _pdfPreviewState.value = PdfPreviewState.Generating
@@ -397,7 +470,9 @@ class ReportViewModel(
         val list = extraMoneyRecords.value
         val currentIndex = list.indexOfFirst { it.id == updated.id }
         viewModelScope.launch {
-            repository.updateExtraMoneyRecord(updated)
+            withContext(NonCancellable) {
+                repository.updateExtraMoneyRecord(updated)
+            }
             refreshExtraMoneyPdfPreview()
         }
         if (currentIndex in 0 until list.lastIndex) {
@@ -410,7 +485,9 @@ class ReportViewModel(
 
     fun updateExtraRecord(record: com.example.data.local.ExtraMoneyRecordEntity) {
         viewModelScope.launch {
-            repository.updateExtraMoneyRecord(record)
+            withContext(NonCancellable) {
+                repository.updateExtraMoneyRecord(record)
+            }
             refreshExtraMoneyPdfPreview()
         }
     }
@@ -422,18 +499,42 @@ class ReportViewModel(
         }
     }
 
-    fun updateExtraReportHeader(updated: com.example.data.local.ExtraMoneyReportEntity) {
+    fun updateExtraReportHeader(
+        updated: com.example.data.local.ExtraMoneyReportEntity,
+        syncMonthToAll: Boolean = false,
+    ) {
         viewModelScope.launch {
-            repository.updateExtraMoneyReport(updated)
-            _statusMessage.value = "Extra Money report header updated"
-            refreshExtraMoneyPdfPreview()
+            val cleanMonth = updated.monthName.trim()
+            val cleanYear = updated.year.trim()
+            var updatedMonthly: IncentiveReportEntity? = null
+            var updatedHeadwise: com.example.data.local.HeadwiseReportEntity? = null
+            withContext(NonCancellable) {
+                repository.updateExtraMoneyReport(updated)
+                if (syncMonthToAll && cleanMonth.isNotEmpty() && cleanYear.isNotEmpty()) {
+                    updatedMonthly = activeReport.value?.copy(monthName = cleanMonth, year = cleanYear)
+                    val headwiseBase = headwiseReport.value ?: repository.getLatestHeadwiseReportOnce()
+                    updatedHeadwise = headwiseBase?.copy(monthName = cleanMonth, year = cleanYear)
+                    updatedMonthly?.let { repository.updateReport(it) }
+                    updatedHeadwise?.let { repository.updateHeadwiseReport(it) }
+                }
+            }
+            refreshExtraMoneyPdfPreviewFor(updated, force = true)
+            updatedMonthly?.let { refreshPdfPreviewFor(it, force = false) }
+            updatedHeadwise?.let { refreshHeadwisePdfPreviewFor(it, force = false) }
+            _statusMessage.value = if (syncMonthToAll && cleanMonth.isNotEmpty() && cleanYear.isNotEmpty()) {
+                "Saved Extra Money header & synced $cleanMonth $cleanYear across all 3 reports"
+            } else {
+                "Extra Money report header updated"
+            }
         }
     }
 
     fun applyExtraPresetToAll(isFull: Boolean) {
         val reportId = extraMoneyReport.value?.id ?: return
         viewModelScope.launch {
-            repository.applyExtraPresetToAll(reportId, isFull)
+            withContext(NonCancellable) {
+                repository.applyExtraPresetToAll(reportId, isFull)
+            }
             _statusMessage.value = if (isFull) "Set all workers to Full ₹5,000 Govt Allowance" else "Set all workers to No-VHND ₹4,400"
             refreshExtraMoneyPdfPreview()
         }
@@ -442,7 +543,9 @@ class ReportViewModel(
     fun setAllAdditionalHonorarium(amount: Int) {
         val reportId = extraMoneyReport.value?.id ?: return
         viewModelScope.launch {
-            repository.setAllAdditionalHonorarium(reportId, amount)
+            withContext(NonCancellable) {
+                repository.setAllAdditionalHonorarium(reportId, amount)
+            }
             _statusMessage.value = "Set additional honorarium to ₹$amount for all workers"
             refreshExtraMoneyPdfPreview()
         }
@@ -451,7 +554,9 @@ class ReportViewModel(
     fun resetExtraMoneyToPdfBaseline() {
         val reportId = extraMoneyReport.value?.id ?: return
         viewModelScope.launch {
-            repository.resetExtraMoneyToPdfBaseline(reportId)
+            withContext(NonCancellable) {
+                repository.resetExtraMoneyToPdfBaseline(reportId)
+            }
             _statusMessage.value = "Reset to official PDF baseline (17 Full + 5 at ₹4,400; ₹2,17,000 total)"
             refreshExtraMoneyPdfPreview()
         }
@@ -461,7 +566,9 @@ class ReportViewModel(
         val reportId = extraMoneyReport.value?.id ?: return
         if (name.isBlank()) return
         viewModelScope.launch {
-            repository.addExtraMoneyWorker(reportId, name, isFull)
+            withContext(NonCancellable) {
+                repository.addExtraMoneyWorker(reportId, name, isFull)
+            }
             _statusMessage.value = "Added $name to Extra Money report"
             refreshExtraMoneyPdfPreview()
         }
@@ -473,14 +580,23 @@ class ReportViewModel(
             if (_selectedExtraRecordId.value == record.id) {
                 _selectedExtraRecordId.value = null
             }
-            repository.deleteExtraMoneyWorker(record.id, reportId)
+            withContext(NonCancellable) {
+                repository.deleteExtraMoneyWorker(record.id, reportId)
+            }
             _statusMessage.value = "Removed ${record.ashaName}"
             refreshExtraMoneyPdfPreview()
         }
     }
 
     fun refreshExtraMoneyPdfPreview() {
-        val report = extraMoneyReport.value ?: return
+        extraMoneyReport.value?.let { refreshExtraMoneyPdfPreviewFor(it, force = true) }
+    }
+
+    private fun refreshExtraMoneyPdfPreviewFor(
+        report: com.example.data.local.ExtraMoneyReportEntity,
+        force: Boolean = true,
+    ) {
+        if (!force && _extraMoneyPdfPreviewState.value is PdfPreviewState.Idle) return
         val currentRecords = extraMoneyRecords.value
         viewModelScope.launch {
             _extraMoneyPdfPreviewState.value = PdfPreviewState.Generating
@@ -552,7 +668,9 @@ class ReportViewModel(
         val list = headwiseRecords.value
         val currentIndex = list.indexOfFirst { it.id == updated.id }
         viewModelScope.launch {
-            repository.updateHeadwiseRecord(updated)
+            withContext(NonCancellable) {
+                repository.updateHeadwiseRecord(updated)
+            }
             refreshHeadwisePdfPreview()
         }
         if (currentIndex in 0 until list.lastIndex) {
@@ -563,17 +681,41 @@ class ReportViewModel(
         }
     }
 
-    fun updateHeadwiseReportHeader(updated: com.example.data.local.HeadwiseReportEntity) {
+    fun updateHeadwiseReportHeader(
+        updated: com.example.data.local.HeadwiseReportEntity,
+        syncMonthToAll: Boolean = false,
+    ) {
         viewModelScope.launch {
-            repository.updateHeadwiseReport(updated)
-            _statusMessage.value = "Headwise report header updated"
-            refreshHeadwisePdfPreview()
+            val cleanMonth = updated.monthName.trim()
+            val cleanYear = updated.year.trim()
+            var updatedMonthly: IncentiveReportEntity? = null
+            var updatedExtra: com.example.data.local.ExtraMoneyReportEntity? = null
+            withContext(NonCancellable) {
+                repository.updateHeadwiseReport(updated)
+                if (syncMonthToAll && cleanMonth.isNotEmpty() && cleanYear.isNotEmpty()) {
+                    updatedMonthly = activeReport.value?.copy(monthName = cleanMonth, year = cleanYear)
+                    val extraBase = extraMoneyReport.value ?: repository.getLatestExtraMoneyReportOnce()
+                    updatedExtra = extraBase?.copy(monthName = cleanMonth, year = cleanYear)
+                    updatedMonthly?.let { repository.updateReport(it) }
+                    updatedExtra?.let { repository.updateExtraMoneyReport(it) }
+                }
+            }
+            refreshHeadwisePdfPreviewFor(updated, force = true)
+            updatedMonthly?.let { refreshPdfPreviewFor(it, force = false) }
+            updatedExtra?.let { refreshExtraMoneyPdfPreviewFor(it, force = false) }
+            _statusMessage.value = if (syncMonthToAll && cleanMonth.isNotEmpty() && cleanYear.isNotEmpty()) {
+                "Saved Headwise header & synced $cleanMonth $cleanYear across all 3 reports"
+            } else {
+                "Headwise report header updated"
+            }
         }
     }
 
     fun updateHeadwiseRecord(record: com.example.data.local.HeadwiseRecordEntity) {
         viewModelScope.launch {
-            repository.updateHeadwiseRecord(record)
+            withContext(NonCancellable) {
+                repository.updateHeadwiseRecord(record)
+            }
             refreshHeadwisePdfPreview()
         }
     }
@@ -581,7 +723,9 @@ class ReportViewModel(
     fun setHeadwiseRecordPreset(recordId: Long, isFull: Boolean) {
         val reportId = headwiseReport.value?.id ?: return
         viewModelScope.launch {
-            repository.setHeadwiseRecordPreset(recordId, reportId, isFull)
+            withContext(NonCancellable) {
+                repository.setHeadwiseRecordPreset(recordId, reportId, isFull)
+            }
             refreshHeadwisePdfPreview()
         }
     }
@@ -589,7 +733,9 @@ class ReportViewModel(
     fun applyHeadwisePresetToAll(isFull: Boolean) {
         val reportId = headwiseReport.value?.id ?: return
         viewModelScope.launch {
-            repository.applyHeadwisePresetToAll(reportId, isFull)
+            withContext(NonCancellable) {
+                repository.applyHeadwisePresetToAll(reportId, isFull)
+            }
             _statusMessage.value = if (isFull) "Set all workers to Full ₹10,000 (VHND ₹600)" else "Set all workers to No-VHND ₹9,400 (VHND 0)"
             refreshHeadwisePdfPreview()
         }
@@ -598,7 +744,9 @@ class ReportViewModel(
     fun resetHeadwiseToPdfBaseline() {
         val reportId = headwiseReport.value?.id ?: return
         viewModelScope.launch {
-            repository.resetHeadwiseToPdfBaseline(reportId)
+            withContext(NonCancellable) {
+                repository.resetHeadwiseToPdfBaseline(reportId)
+            }
             _statusMessage.value = "Reset to official PDF baseline (44 workers, ₹4,34,000 total)"
             refreshHeadwisePdfPreview()
         }
@@ -608,7 +756,9 @@ class ReportViewModel(
         val reportId = headwiseReport.value?.id ?: return
         if (name.isBlank()) return
         viewModelScope.launch {
-            repository.addHeadwiseWorker(reportId, name, village, isFull)
+            withContext(NonCancellable) {
+                repository.addHeadwiseWorker(reportId, name, village, isFull)
+            }
             _statusMessage.value = "Added $name to Headwise report"
             refreshHeadwisePdfPreview()
         }
@@ -620,14 +770,23 @@ class ReportViewModel(
             if (_selectedHeadwiseRecordId.value == record.id) {
                 _selectedHeadwiseRecordId.value = null
             }
-            repository.deleteHeadwiseWorker(record.id, reportId)
+            withContext(NonCancellable) {
+                repository.deleteHeadwiseWorker(record.id, reportId)
+            }
             _statusMessage.value = "Removed ${record.ashaName}"
             refreshHeadwisePdfPreview()
         }
     }
 
     fun refreshHeadwisePdfPreview() {
-        val report = headwiseReport.value ?: return
+        headwiseReport.value?.let { refreshHeadwisePdfPreviewFor(it, force = true) }
+    }
+
+    private fun refreshHeadwisePdfPreviewFor(
+        report: com.example.data.local.HeadwiseReportEntity,
+        force: Boolean = true,
+    ) {
+        if (!force && _headwisePdfPreviewState.value is PdfPreviewState.Idle) return
         val currentRecords = headwiseRecords.value
         viewModelScope.launch {
             _headwisePdfPreviewState.value = PdfPreviewState.Generating
@@ -719,22 +878,44 @@ class ReportViewModel(
     }
 
     fun addCustomWork(name: String, rate: Int, category: String = "General", unitLabel: String = "Per Activity") {
+        addCustomWorkForReport(
+            reportType = com.example.data.local.ReportWorkSection.MONTHLY.key,
+            name = name,
+            rate = rate,
+            category = category,
+            unitLabel = unitLabel,
+        )
+    }
+
+    fun addCustomWorkForReport(
+        reportType: String,
+        name: String,
+        rate: Int,
+        category: String = "General",
+        unitLabel: String = "Per Activity",
+    ) {
         viewModelScope.launch {
-            repository.addCustomWork(name, rate, category, unitLabel)
+            withContext(NonCancellable) {
+                repository.addCustomWork(name, rate, category, unitLabel, reportType)
+            }
             _statusMessage.value = "Work '$name' added with rate ₹$rate."
         }
     }
 
     fun updateCustomWork(work: CustomWorkEntity) {
         viewModelScope.launch {
-            repository.updateCustomWork(work)
+            withContext(NonCancellable) {
+                repository.updateCustomWork(work)
+            }
             _statusMessage.value = "Updated '${work.name}' (₹${work.rate})."
         }
     }
 
     fun deleteCustomWork(workId: Long) {
         viewModelScope.launch {
-            repository.deleteCustomWork(workId)
+            withContext(NonCancellable) {
+                repository.deleteCustomWork(workId)
+            }
             _statusMessage.value = "Work removed successfully."
         }
     }
@@ -742,7 +923,15 @@ class ReportViewModel(
     fun resetCustomWorksToDefault() {
         viewModelScope.launch {
             repository.resetCustomWorksToDefault()
-            _statusMessage.value = "Custom works reset to default list."
+            _statusMessage.value = "All reports works & rates reset to default."
+        }
+    }
+
+    fun resetReportWorksToDefault(reportType: String) {
+        viewModelScope.launch {
+            repository.resetReportWorksToDefault(reportType)
+            val label = com.example.data.local.ReportWorkSection.fromKey(reportType).title
+            _statusMessage.value = "Reset $label works & rates to default."
         }
     }
 

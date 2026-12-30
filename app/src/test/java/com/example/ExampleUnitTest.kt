@@ -204,6 +204,38 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun defaultCustomWorksIncludesAllNhmAndStateFundWorks() {
+        val works = com.example.data.repository.ReportRepository.createDefaultCustomWorks()
+        val monthlyWorks = works.filter { it.reportType == com.example.data.local.ReportWorkSection.MONTHLY.key }
+        val extraWorks = works.filter { it.reportType == com.example.data.local.ReportWorkSection.EXTRA_MONEY.key }
+        val headwiseWorks = works.filter { it.reportType == com.example.data.local.ReportWorkSection.HEADWISE.key }
+
+        assertEquals(30, IncentiveField.entries.size)
+        assertEquals(IncentiveField.entries.size, monthlyWorks.size)
+        assertEquals(6, extraWorks.size)
+        assertEquals(6, headwiseWorks.size)
+        assertEquals(42, works.size)
+
+        IncentiveField.entries.forEach { field ->
+            assertTrue(
+                "Missing NHM work ${field.shortLabel}",
+                monthlyWorks.any { it.name == field.shortLabel },
+            )
+        }
+        assertTrue(extraWorks.any { it.name.contains("Extra Allowance") && it.rate == 5000 })
+        assertTrue(headwiseWorks.any { it.name.contains("MIS") && it.rate == 3050 })
+    }
+
+    @Test
+    fun monthlyWorkerIncludesMaaMeetingAayushmanAndAbhaColumns() {
+        val worker = DefaultReportSeed.createInitialWorkers(reportId = 1L).first()
+            .withValue(IncentiveField.MAA_MEETING, 100)
+            .withValue(IncentiveField.AAYUSHMAN_CARD, 25)
+            .withValue(IncentiveField.ABHA_CARD, 30)
+        assertEquals(155, worker.totalIncentive)
+    }
+
+    @Test
     fun reportSeedsAndMonthsUseEnglishLabels() {
         val devanagariRegex = Regex("[\\u0900-\\u097F]")
         assertEquals(12, DefaultReportSeed.months.size)

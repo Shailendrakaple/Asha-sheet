@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EditNote
@@ -34,8 +35,6 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -58,11 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -79,7 +74,6 @@ import com.example.ui.AppTab
 import com.example.ui.PdfPreviewState
 import com.example.ui.components.formatRupees
 import com.example.ui.theme.DevanagariFontFamily
-import com.example.ui.theme.MedicalAmberTertiary
 import com.example.ui.theme.MedicalEmeraldSuccess
 import com.example.ui.theme.MonoNumeralFontFamily
 
@@ -98,6 +92,7 @@ fun MonthlyReportHubScreen(
     onSelectWorker: (Long) -> Unit,
     onStartWizard: () -> Unit,
     onOpenReportSwitcher: () -> Unit,
+    onOpenChangeMonth: () -> Unit = {},
     onOpenBulkTools: () -> Unit,
     onUpdateCell: (AshaWorkerEntity, IncentiveField, Int) -> Unit,
     onRefreshPreview: () -> Unit,
@@ -105,17 +100,12 @@ fun MonthlyReportHubScreen(
     onSharePdf: () -> Unit,
     onOpenPdf: () -> Unit,
     onPrintPdf: () -> Unit,
-    onSaveHeader: (IncentiveReportEntity) -> Unit,
+    onSaveHeader: (IncentiveReportEntity, Boolean) -> Unit,
     onDismissDownloadBanner: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val grandTotal = remember(workers) { workers.sumOf { it.totalIncentive } }
-    val avgIncentive = remember(workers, grandTotal) {
-        if (workers.isEmpty()) 0 else grandTotal / workers.size
-    }
     var showAutoSumBreakdown by remember { mutableStateOf(false) }
-    val fixedTotal = remember(workers) { workers.sumOf { it.groupTotal(ActivityGroup.FIX_REGULAR) } }
-    val variableTotal = remember(workers, fixedTotal, grandTotal) { (grandTotal - fixedTotal).coerceAtLeast(0) }
     val filledCount = remember(workers) { workers.count { it.totalIncentive > 0 } }
     val filteredWorkers = remember(workers, searchQuery) {
         val q = searchQuery.trim()
@@ -127,19 +117,21 @@ fun MonthlyReportHubScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Unified Front Command Header + One-Tap Action Dock
+        // Clean, single compact header + view toggle
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             CompactMonthlyHeroCard(
                 report = report,
+                filledCount = filledCount,
                 workerCount = workers.size,
                 grandTotal = grandTotal,
-                avgIncentive = avgIncentive,
                 onSwitchReport = onOpenReportSwitcher,
+                onOpenChangeMonth = onOpenChangeMonth,
+                onOpenBreakdown = { showAutoSumBreakdown = true },
             )
 
             AnimatedVisibility(visible = lastDownload != null) {
@@ -153,7 +145,7 @@ fun MonthlyReportHubScreen(
                             .testTag("front_download_banner"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -184,9 +176,7 @@ fun MonthlyReportHubScreen(
                             ) {
                                 Text("Open", color = MaterialTheme.colorScheme.primary)
                             }
-                            IconButton(
-                                onClick = onDismissDownloadBanner,
-                            ) {
+                            IconButton(onClick = onDismissDownloadBanner) {
                                 Icon(
                                     imageVector = Icons.Filled.Close,
                                     contentDescription = stringResource(R.string.action_close),
@@ -199,7 +189,6 @@ fun MonthlyReportHubScreen(
                 }
             }
 
-            // Single-Front-Tab Inline Segmented View Switcher
             FrontViewToggleRow(
                 activeSection = activeSection,
                 workerCount = workers.size,
@@ -219,10 +208,53 @@ fun MonthlyReportHubScreen(
                 ) {
                     item(key = "front_search_and_actions") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                FilledTonalButton(
+                                    onClick = onStartWizard,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp),
+                                    modifier = Modifier
+                                        .weight(1.3f)
+                                        .height(48.dp)
+                                        .testTag("start_wizard_shortcut_button"),
+                                ) {
+                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Quick Fill", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+
+                                FilledTonalButton(
+                                    onClick = onOpenBulkTools,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    modifier = Modifier
+                                        .weight(0.9f)
+                                        .height(48.dp)
+                                        .testTag("quick_refill_tools_button"),
+                                ) {
+                                    Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Bulk", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                }
+                            }
+
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = onSearchChange,
-                                placeholder = { Text(stringResource(R.string.search_workers_hint)) },
+                                placeholder = { Text("Search ASHA name...") },
                                 leadingIcon = {
                                     Icon(
                                         Icons.Filled.Search,
@@ -252,57 +284,7 @@ fun MonthlyReportHubScreen(
                                     .fillMaxWidth()
                                     .testTag("search_workers_input"),
                             )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                FilledTonalButton(
-                                    onClick = onStartWizard,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                        contentColor = MaterialTheme.colorScheme.primary,
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 14.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("start_wizard_shortcut_button"),
-                                ) {
-                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Quick Fill", fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
-
-                                FilledTonalButton(
-                                    onClick = onOpenBulkTools,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 14.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("quick_refill_tools_button"),
-                                ) {
-                                    Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Bulk Actions", fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                }
-                            }
                         }
-                    }
-
-                    item(key = "monthly_auto_sum_summary_card") {
-                        MonthlyAutoSumCard(
-                            grandTotal = grandTotal,
-                            fixedTotal = fixedTotal,
-                            variableTotal = variableTotal,
-                            filledCount = filledCount,
-                            totalCount = workers.size,
-                            onOpenBreakdown = { showAutoSumBreakdown = true },
-                        )
                     }
 
                     if (filteredWorkers.isEmpty()) {
@@ -390,98 +372,111 @@ fun MonthlyReportHubScreen(
 @Composable
 private fun CompactMonthlyHeroCard(
     report: IncentiveReportEntity?,
+    filledCount: Int,
     workerCount: Int,
     grandTotal: Int,
-    avgIncentive: Int,
     onSwitchReport: () -> Unit,
+    onOpenChangeMonth: () -> Unit,
+    onOpenBreakdown: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(50))
-                        .clickable(onClick = onSwitchReport)
-                        .testTag("switch_report_chip"),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .clickable(onClick = onSwitchReport)
+                            .testTag("switch_report_chip"),
                     ) {
-                        Text(
-                            text = report?.displayTitle ?: "Monthly Report",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontFamily = DevanagariFontFamily,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.width(4.dp))
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = report?.displayTitle ?: "Monthly Report",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontFamily = DevanagariFontFamily,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.Filled.KeyboardArrowDown,
+                                contentDescription = stringResource(R.string.cd_switch_report),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onOpenChangeMonth,
+                        modifier = Modifier.testTag("btn_change_monthly_month"),
+                    ) {
                         Icon(
-                            imageVector = Icons.Filled.KeyboardArrowDown,
-                            contentDescription = stringResource(R.string.cd_switch_report),
+                            imageVector = Icons.Filled.CalendarMonth,
+                            contentDescription = "Change Month & Year",
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
-
-                Spacer(Modifier.width(8.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MedicalEmeraldSuccess.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, MedicalEmeraldSuccess.copy(alpha = 0.35f)),
-                ) {
-                    Text(
-                        text = "$workerCount ASHA  •  Avg ${formatRupees(avgIncentive)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = MonoNumeralFontFamily,
-                        color = MedicalEmeraldSuccess,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
+                Text(
+                    text = "$filledCount/$workerCount ASHA filled",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = MonoNumeralFontFamily,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
+            Spacer(Modifier.width(10.dp))
+
+            Column(
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onOpenBreakdown)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .testTag("btn_monthly_auto_sum_breakdown"),
             ) {
-                Column {
-                    Text(
-                        text = "MONTHLY REPORT TOTAL",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = formatRupees(grandTotal),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.testTag("grand_total_text"),
-                    )
-                }
+                Text(
+                    text = formatRupees(grandTotal),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontFamily = MonoNumeralFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("grand_total_text"),
+                )
+                Text(
+                    text = "Tap for summary",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
     }
@@ -586,7 +581,7 @@ private fun FrontRosterWorkerCard(
     val variableSum = worker.totalIncentive - fixedSum
 
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = if (isSelected) 1.5.dp else 1.dp,
@@ -606,15 +601,18 @@ private fun FrontRosterWorkerCard(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    .background(
+                        if (worker.totalIncentive > 0) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    ),
             ) {
                 Text(
                     text = worker.serialNo.toString().padStart(2, '0'),
                     style = MaterialTheme.typography.labelLarge,
                     fontFamily = MonoNumeralFontFamily,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (worker.totalIncentive > 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -624,162 +622,44 @@ private fun FrontRosterWorkerCard(
                     text = worker.ashaName,
                     style = MaterialTheme.typography.titleMedium,
                     fontFamily = DevanagariFontFamily,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (fixedSum >= 2000) MedicalEmeraldSuccess.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
-                    ) {
-                        Text(
-                            text = "Fixed ₹$fixedSum",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = MonoNumeralFontFamily,
-                            color = if (fixedSum >= 2000) MedicalEmeraldSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MedicalAmberTertiary.copy(alpha = 0.16f),
-                    ) {
-                        Text(
-                            text = "+Act ₹$variableSum",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = MonoNumeralFontFamily,
-                            color = MedicalAmberTertiary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
+                if (worker.totalIncentive > 0) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "Fixed ₹$fixedSum  •  Activity ₹$variableSum",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = MonoNumeralFontFamily,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = formatRupees(worker.totalIncentive),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontFamily = MonoNumeralFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MonthlyAutoSumCard(
-    grandTotal: Int,
-    fixedTotal: Int,
-    variableTotal: Int,
-    filledCount: Int,
-    totalCount: Int,
-    onOpenBreakdown: () -> Unit,
-) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = Modifier.fillMaxWidth().testTag("monthly_auto_sum_card"),
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Calculate,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "Live Auto Sum",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "$filledCount/$totalCount filled",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = MonoNumeralFontFamily,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                FilledTonalButton(
-                    onClick = onOpenBreakdown,
+            if (worker.totalIncentive > 0) {
+                Surface(
                     shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag("btn_monthly_auto_sum_breakdown"),
+                    color = MaterialTheme.colorScheme.primaryContainer,
                 ) {
-                    Text("Breakdown", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
                     Text(
-                        text = "Fixed: ${formatRupees(fixedTotal)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = MonoNumeralFontFamily,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "Var: ${formatRupees(variableTotal)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = MonoNumeralFontFamily,
-                        color = MedicalAmberTertiary,
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "Total Auto Sum",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = formatRupees(grandTotal),
-                        style = MaterialTheme.typography.titleMedium,
+                        text = formatRupees(worker.totalIncentive),
+                        style = MaterialTheme.typography.labelLarge,
                         fontFamily = MonoNumeralFontFamily,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                 }
+                Spacer(Modifier.width(4.dp))
             }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -793,7 +673,9 @@ private fun MonthlyAutoSumBreakdownSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val fixedSum = workers.sumOf { it.groupTotal(ActivityGroup.FIX_REGULAR) }
-    val maternalSum = workers.sumOf { it.groupTotal(ActivityGroup.MOTHER_HEALTH) }
+    val maternalSum = workers.sumOf {
+        it.groupTotal(ActivityGroup.MOTHER_HEALTH) + it.groupTotal(ActivityGroup.NCD_ACTIVITY)
+    }
     val childHealthSum = workers.sumOf { it.groupTotal(ActivityGroup.CHILD_HEALTH) }
     val immSum = workers.sumOf { it.groupTotal(ActivityGroup.RI_ACTIVITY) }
     val fpSum = workers.sumOf { it.groupTotal(ActivityGroup.FP_ACTIVITY) }

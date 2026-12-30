@@ -173,6 +173,9 @@ interface ReportDao {
     @Query("DELETE FROM custom_works WHERE id = :workId")
     suspend fun deleteCustomWorkById(workId: Long)
 
+    @Query("DELETE FROM custom_works WHERE reportType = :reportType")
+    suspend fun deleteCustomWorksByReportType(reportType: String)
+
     @Query("DELETE FROM custom_works")
     suspend fun deleteAllCustomWorks()
 }

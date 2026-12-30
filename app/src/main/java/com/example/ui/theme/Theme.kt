@@ -27,17 +27,17 @@ private val UnifiedMedicalColorScheme = lightColorScheme(
     surfaceVariant = LightMedicalSurfaceVariant,
     onSurfaceVariant = LightMedicalTextSecondary,
     outline = LightMedicalBorder,
-    outlineVariant = LightMedicalBorder.copy(alpha = 0.6f),
+    outlineVariant = LightMedicalBorder.copy(alpha = 0.7f),
     error = MedicalRedError,
     errorContainer = MedicalRedContainer,
     onErrorContainer = MedicalRedOnContainer,
 )
 
 val MedicalShapes = Shapes(
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(26.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable

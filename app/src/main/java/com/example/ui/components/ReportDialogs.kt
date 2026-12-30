@@ -38,6 +38,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -273,6 +274,179 @@ private fun CloneOptionRow(
     }
 }
 
+@Composable
+fun ChangeMonthYearDialog(
+    reportLabel: String,
+    currentMonth: String,
+    currentYear: String,
+    defaultApplyToAllReports: Boolean = true,
+    onDismiss: () -> Unit,
+    onConfirm: (month: String, year: String, applyToAllReports: Boolean) -> Unit,
+    onOpenSavedSheets: (() -> Unit)? = null,
+) {
+    var monthName by remember(currentMonth) { mutableStateOf(currentMonth) }
+    var year by remember(currentYear) { mutableStateOf(currentYear) }
+    var applyToAll by remember { mutableStateOf(defaultApplyToAllReports) }
+    val years = remember { listOf("2024", "2025", "2026", "2027", "2028") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.CalendarMonth, contentDescription = null) },
+        title = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Change Month & Year", style = MaterialTheme.typography.titleLarge)
+                if (reportLabel.isNotBlank()) {
+                    Text(
+                        text = reportLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Select Month:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    DefaultReportSeed.months.forEach { m ->
+                        FilterChip(
+                            selected = monthName.equals(m, ignoreCase = true),
+                            onClick = { monthName = m },
+                            label = {
+                                Text(
+                                    text = m,
+                                    fontFamily = DevanagariFontFamily,
+                                )
+                            },
+                        )
+                    }
+                }
+                Text(
+                    text = "Select Year:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    years.forEach { y ->
+                        FilterChip(
+                            selected = year == y,
+                            onClick = { year = y },
+                            label = {
+                                Text(
+                                    text = y,
+                                    fontFamily = MonoNumeralFontFamily,
+                                )
+                            },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = monthName,
+                        onValueChange = { monthName = it },
+                        label = { Text("Month") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .testTag("change_month_input"),
+                    )
+                    OutlinedTextField(
+                        value = year,
+                        onValueChange = { year = it.filter { ch -> ch.isDigit() }.take(4) },
+                        label = { Text("Year") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .weight(0.9f)
+                            .testTag("change_year_input"),
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { applyToAll = !applyToAll }
+                        .testTag("change_month_sync_all_row"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
+                        ) {
+                            Text(
+                                text = "Apply to all 3 reports",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "Updates Monthly, Extra Money & Headwise together",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = applyToAll,
+                            onCheckedChange = { applyToAll = it },
+                            modifier = Modifier.testTag("change_month_sync_all_switch"),
+                        )
+                    }
+                }
+
+                if (onOpenSavedSheets != null) {
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenSavedSheets()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Switch or Create Saved Sheet")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(monthName.trim(), year.trim(), applyToAll) },
+                enabled = monthName.isNotBlank() && year.isNotBlank(),
+                modifier = Modifier.testTag("confirm_change_month_button"),
+            ) {
+                Text("Update Month")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportSwitcherSheet(
@@ -282,6 +456,7 @@ fun ReportSwitcherSheet(
     onSelectReport: (Long) -> Unit,
     onDeleteReport: (Long) -> Unit,
     onCreateNewMonth: () -> Unit,
+    onEditCurrentMonth: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -314,6 +489,21 @@ fun ReportSwitcherSheet(
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("New Month")
+                }
+            }
+            if (onEditCurrentMonth != null) {
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onEditCurrentMonth()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sheet_edit_current_month_button"),
+                ) {
+                    Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Change Current Month & Year")
                 }
             }
             reports.forEach { report ->

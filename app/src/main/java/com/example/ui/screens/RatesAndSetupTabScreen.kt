@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +43,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.CustomWorkEntity
+import com.example.data.local.DefaultReportSeed
 import com.example.data.local.IncentiveReportEntity
 import com.example.data.model.ActivityGroup
 import com.example.ui.components.formatRupees
@@ -75,7 +79,7 @@ fun RatesAndSetupTabScreen(
     onUpdateCustomWork: (CustomWorkEntity) -> Unit = {},
     onDeleteCustomWork: (Long) -> Unit = {},
     onResetCustomWorks: () -> Unit = {},
-    onSaveHeader: (IncentiveReportEntity) -> Unit,
+    onSaveHeader: (IncentiveReportEntity, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showAddWorkDialog by remember { mutableStateOf(false) }
@@ -574,7 +578,7 @@ private fun RatesAddEditWorkDialog(
 @Composable
 private fun InlineHeaderSetupCard(
     report: IncentiveReportEntity,
-    onSaveHeader: (IncentiveReportEntity) -> Unit,
+    onSaveHeader: (IncentiveReportEntity, Boolean) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var orgTitle by remember(report.id, report.organizationTitle) { mutableStateOf(report.organizationTitle) }
@@ -586,6 +590,7 @@ private fun InlineHeaderSetupCard(
     var leftPlace by remember(report.id, report.leftSignatoryPlace) { mutableStateOf(report.leftSignatoryPlace) }
     var rightTitle by remember(report.id, report.rightSignatoryTitle) { mutableStateOf(report.rightSignatoryTitle) }
     var rightPlace by remember(report.id, report.rightSignatoryPlace) { mutableStateOf(report.rightSignatoryPlace) }
+    var syncMonthToAll by remember { mutableStateOf(true) }
 
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -636,6 +641,23 @@ private fun InlineHeaderSetupCard(
             }
 
             if (expanded) {
+                Text(
+                    text = "Quick Select Month:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    DefaultReportSeed.months.forEach { m ->
+                        FilterChip(
+                            selected = monthName.equals(m, ignoreCase = true),
+                            onClick = { monthName = m },
+                            label = { Text(text = m, fontFamily = DevanagariFontFamily) },
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = phcName,
                     onValueChange = { phcName = it },
@@ -670,6 +692,32 @@ private fun InlineHeaderSetupCard(
                         ),
                         modifier = Modifier.weight(0.8f),
                     )
+                }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { syncMonthToAll = !syncMonthToAll },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Apply month & year to all 3 reports",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = syncMonthToAll,
+                            onCheckedChange = { syncMonthToAll = it },
+                        )
+                    }
                 }
                 OutlinedTextField(
                     value = orgTitle,
@@ -731,6 +779,7 @@ private fun InlineHeaderSetupCard(
                                 rightSignatoryTitle = rightTitle.trim(),
                                 rightSignatoryPlace = rightPlace.trim(),
                             ),
+                            syncMonthToAll,
                         )
                         expanded = false
                     },

@@ -5,39 +5,47 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Group
@@ -53,20 +61,24 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,18 +96,28 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.AshaWorkerEntity
 import com.example.data.local.CustomWorkEntity
+import com.example.data.local.ExtraMoneyRecordEntity
+import com.example.data.local.ExtraMoneyReportEntity
+import com.example.data.local.HeadwiseRecordEntity
+import com.example.data.local.HeadwiseReportEntity
 import com.example.data.local.IncentiveReportEntity
+import com.example.data.local.ReportWorkSection
+import com.example.ui.components.ChangeMonthYearDialog
 import com.example.ui.components.formatRupees
 import com.example.ui.theme.DevanagariFontFamily
 import com.example.ui.theme.JakartaFontFamily
 import com.example.ui.theme.MedicalAmberTertiary
 import com.example.ui.theme.MedicalEmeraldSuccess
+import com.example.ui.theme.MedicalRedContainer
+import com.example.ui.theme.MedicalRedError
 import com.example.ui.theme.MonoNumeralFontFamily
 
 private enum class SettingsModalType {
     NONE,
     ACCOUNT,
+    CHANGE_MONTH,
     NOTIFICATION,
     MANAGE_WORKERS,
     CUSTOM_ENTRIES,
@@ -111,28 +133,45 @@ fun SettingsScreen(
     workerCount: Int,
     grandTotal: Int,
     customWorks: List<CustomWorkEntity> = emptyList(),
+    monthlyWorkers: List<AshaWorkerEntity> = emptyList(),
+    extraMoneyReport: ExtraMoneyReportEntity? = null,
+    extraMoneyRecords: List<ExtraMoneyRecordEntity> = emptyList(),
+    headwiseReport: HeadwiseReportEntity? = null,
+    headwiseRecords: List<HeadwiseRecordEntity> = emptyList(),
     onBack: () -> Unit,
     onNavigateHome: () -> Unit,
     onNavigateEntry: () -> Unit,
     onNavigateReport: () -> Unit,
     onNavigatePrint: () -> Unit,
     onSaveHeader: (IncentiveReportEntity) -> Unit,
+    onChangeMonthYear: (month: String, year: String, applyToAllReports: Boolean) -> Unit = { _, _, _ -> },
     onClearAllZero: () -> Unit,
     onRestoreSample: () -> Unit,
     onZeroAllDataAcrossReports: (() -> Unit)? = null,
     onAddWorker: (() -> Unit)? = null,
+    onAddMonthlyWorker: (name: String, applyFixed: Boolean) -> Unit = { _, _ -> },
+    onUpdateMonthlyWorker: (AshaWorkerEntity) -> Unit = {},
+    onDeleteMonthlyWorker: (AshaWorkerEntity) -> Unit = {},
+    onAddExtraWorker: (name: String, isFull: Boolean) -> Unit = { _, _ -> },
+    onUpdateExtraWorker: (ExtraMoneyRecordEntity) -> Unit = {},
+    onDeleteExtraWorker: (ExtraMoneyRecordEntity) -> Unit = {},
+    onAddHeadwiseWorker: (name: String, village: String, isFull: Boolean) -> Unit = { _, _, _ -> },
+    onUpdateHeadwiseWorker: (HeadwiseRecordEntity) -> Unit = {},
+    onDeleteHeadwiseWorker: (HeadwiseRecordEntity) -> Unit = {},
     onAddCustomWork: (name: String, rate: Int, category: String, unitLabel: String) -> Unit = { _, _, _, _ -> },
+    onAddCustomWorkForReport: ((reportType: String, name: String, rate: Int, category: String, unitLabel: String) -> Unit)? = null,
     onUpdateCustomWork: (CustomWorkEntity) -> Unit = {},
     onDeleteCustomWork: (Long) -> Unit = {},
     onResetCustomWorks: () -> Unit = {},
+    onResetReportWorks: ((reportType: String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    BackHandler(onBack = onBack)
-
     var activeModal by remember { mutableStateOf(SettingsModalType.NONE) }
     var dailyReminderEnabled by remember { mutableStateOf(true) }
     var notificationTime by remember { mutableStateOf("10:00 AM") }
+
+    BackHandler(enabled = activeModal == SettingsModalType.NONE, onBack = onBack)
 
     val notificationSubtitle = if (dailyReminderEnabled) {
         "Daily $notificationTime pending report reminders"
@@ -140,10 +179,97 @@ fun SettingsScreen(
         "Reminders paused"
     }
 
+    if (activeModal == SettingsModalType.MANAGE_WORKERS) {
+        ManageWorkersSettingsScreen(
+            activeReport = activeReport,
+            monthlyWorkers = monthlyWorkers,
+            extraMoneyReport = extraMoneyReport,
+            extraMoneyRecords = extraMoneyRecords,
+            headwiseReport = headwiseReport,
+            headwiseRecords = headwiseRecords,
+            onBack = { activeModal = SettingsModalType.NONE },
+            onAddMonthlyWorker = { name, applyFixed ->
+                onAddMonthlyWorker(name, applyFixed)
+                Toast.makeText(context, "Added '$name' to Monthly Report", Toast.LENGTH_SHORT).show()
+            },
+            onUpdateMonthlyWorker = { updated ->
+                onUpdateMonthlyWorker(updated)
+                Toast.makeText(context, "Updated '${updated.ashaName}'", Toast.LENGTH_SHORT).show()
+            },
+            onDeleteMonthlyWorker = { deleted ->
+                onDeleteMonthlyWorker(deleted)
+                Toast.makeText(context, "Deleted '${deleted.ashaName}'", Toast.LENGTH_SHORT).show()
+            },
+            onAddExtraWorker = { name, isFull ->
+                onAddExtraWorker(name, isFull)
+                Toast.makeText(context, "Added '$name' to Extra Money", Toast.LENGTH_SHORT).show()
+            },
+            onUpdateExtraWorker = { updated ->
+                onUpdateExtraWorker(updated)
+                Toast.makeText(context, "Updated '${updated.ashaName}'", Toast.LENGTH_SHORT).show()
+            },
+            onDeleteExtraWorker = { deleted ->
+                onDeleteExtraWorker(deleted)
+                Toast.makeText(context, "Deleted '${deleted.ashaName}'", Toast.LENGTH_SHORT).show()
+            },
+            onAddHeadwiseWorker = { name, village, isFull ->
+                onAddHeadwiseWorker(name, village, isFull)
+                Toast.makeText(context, "Added '$name' to Headwise Report", Toast.LENGTH_SHORT).show()
+            },
+            onUpdateHeadwiseWorker = { updated ->
+                onUpdateHeadwiseWorker(updated)
+                Toast.makeText(context, "Updated '${updated.ashaName}'", Toast.LENGTH_SHORT).show()
+            },
+            onDeleteHeadwiseWorker = { deleted ->
+                onDeleteHeadwiseWorker(deleted)
+                Toast.makeText(context, "Deleted '${deleted.ashaName}'", Toast.LENGTH_SHORT).show()
+            },
+            modifier = modifier,
+        )
+        return
+    }
+
+    if (activeModal == SettingsModalType.CUSTOM_ENTRIES) {
+        WorksAndRatesManagerScreen(
+            customWorks = customWorks,
+            onBack = { activeModal = SettingsModalType.NONE },
+            onAddWork = { reportType, name, rate, category, unitLabel ->
+                if (onAddCustomWorkForReport != null) {
+                    onAddCustomWorkForReport(reportType, name, rate, category, unitLabel)
+                } else {
+                    onAddCustomWork(name, rate, category, unitLabel)
+                }
+                Toast.makeText(context, "Added '$name' at ${formatRupees(rate)}", Toast.LENGTH_SHORT).show()
+            },
+            onUpdateWork = { updated ->
+                onUpdateCustomWork(updated)
+                Toast.makeText(context, "Updated '${updated.name}' (${formatRupees(updated.rate)})", Toast.LENGTH_SHORT).show()
+            },
+            onDeleteWork = { id ->
+                onDeleteCustomWork(id)
+                Toast.makeText(context, "Deleted work item", Toast.LENGTH_SHORT).show()
+            },
+            onResetAllWorks = {
+                onResetCustomWorks()
+                Toast.makeText(context, "Restored all reports default works & rates", Toast.LENGTH_SHORT).show()
+            },
+            onResetReportWorks = { reportType ->
+                if (onResetReportWorks != null) {
+                    onResetReportWorks(reportType)
+                } else {
+                    onResetCustomWorks()
+                }
+                Toast.makeText(context, "Restored ${ReportWorkSection.fromKey(reportType).title} works & rates", Toast.LENGTH_SHORT).show()
+            },
+            modifier = modifier,
+        )
+        return
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF1F5F9)),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Column(
             modifier = Modifier
@@ -159,7 +285,7 @@ fun SettingsScreen(
                     fontSize = 32.sp,
                     letterSpacing = (-0.5).sp,
                 ),
-                color = Color(0xFF0F172A),
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier
                     .padding(horizontal = 24.dp)
                     .padding(top = 16.dp, bottom = 12.dp),
@@ -173,11 +299,10 @@ fun SettingsScreen(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 16.dp),
             ) {
-                // Main Rounded Container Card matching WhatsApp reference image
                 Card(
                     shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -190,7 +315,17 @@ fun SettingsScreen(
                             onClick = { activeModal = SettingsModalType.ACCOUNT },
                             testTag = "settings_row_account",
                         )
-                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 1.dp)
+
+                        // 1b. Report Month & Year
+                        SettingsItemRow(
+                            icon = Icons.Outlined.CalendarMonth,
+                            title = "Report Month & Year",
+                            subtitle = "${activeReport?.monthName ?: "October"} ${activeReport?.year ?: "2026"} • Change in all reports",
+                            onClick = { activeModal = SettingsModalType.CHANGE_MONTH },
+                            testTag = "settings_row_change_month",
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 1.dp)
 
                         // 2. Notification
                         SettingsItemRow(
@@ -200,37 +335,37 @@ fun SettingsScreen(
                             onClick = { activeModal = SettingsModalType.NOTIFICATION },
                             testTag = "settings_row_notification",
                         )
-                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 1.dp)
 
                         // 3. Manage Workers
                         SettingsItemRow(
                             icon = Icons.Outlined.Group,
                             title = "Manage Workers",
-                            subtitle = "Add, edit & view history ($workerCount Workers)",
+                            subtitle = "3 Reports • Add, rename or delete ASHA workers",
                             onClick = { activeModal = SettingsModalType.MANAGE_WORKERS },
                             testTag = "settings_row_manage_workers",
                         )
-                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 1.dp)
 
-                        // 4. Works & Rates
+                        // 4. Reports Works & Rates (Report-wise)
                         SettingsItemRow(
                             icon = Icons.AutoMirrored.Outlined.Assignment,
-                            title = "Works & Rates",
-                            subtitle = "Add, edit & remove works & rates (${customWorks.size} Configured)",
+                            title = "Reports Works & Rates",
+                            subtitle = "3 Reports • ${customWorks.size} works • Select report to edit name & rate",
                             onClick = { activeModal = SettingsModalType.CUSTOM_ENTRIES },
                             testTag = "settings_row_custom_entries",
                         )
-                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 1.dp)
 
                         // 5. Display & Theme
                         SettingsItemRow(
                             icon = Icons.Outlined.Tv,
                             title = "Display & Theme",
-                            subtitle = "Theme mode (Light)",
+                            subtitle = "Theme mode (Royal Violet Light)",
                             onClick = { activeModal = SettingsModalType.DISPLAY_THEME },
                             testTag = "settings_row_display_theme",
                         )
-                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 1.dp)
 
                         // 6. Data Backup & Restore
                         SettingsItemRow(
@@ -240,7 +375,7 @@ fun SettingsScreen(
                             onClick = { activeModal = SettingsModalType.DATA_BACKUP },
                             testTag = "settings_row_data_backup",
                         )
-                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 1.dp)
 
                         // 7. Help & Support
                         SettingsItemRow(
@@ -250,15 +385,15 @@ fun SettingsScreen(
                             onClick = { activeModal = SettingsModalType.HELP_SUPPORT },
                             testTag = "settings_row_help_support",
                         )
-                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, thickness = 1.dp)
 
                         // 8. Logout (Red Accent)
                         SettingsItemRow(
                             icon = Icons.AutoMirrored.Outlined.Logout,
-                            iconBgColor = Color(0xFFFEE2E2),
-                            iconTint = Color(0xFFEF4444),
+                            iconBgColor = MedicalRedContainer,
+                            iconTint = MedicalRedError,
                             title = "Logout",
-                            titleColor = Color(0xFFEF4444),
+                            titleColor = MedicalRedError,
                             subtitle = "Sign out or change verified mobile number",
                             onClick = { activeModal = SettingsModalType.LOGOUT },
                             testTag = "settings_row_logout",
@@ -267,7 +402,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Bottom Navigation Bar matching screenshot (Home, Dashboard, Entry, Report, Print)
+            // Bottom Navigation Bar
             SettingsBottomBar(
                 onNavigateHome = onNavigateHome,
                 onNavigateEntry = onNavigateEntry,
@@ -293,6 +428,25 @@ fun SettingsScreen(
             )
         }
 
+        SettingsModalType.CHANGE_MONTH -> {
+            ChangeMonthYearDialog(
+                reportLabel = "All Saved Reports",
+                currentMonth = activeReport?.monthName ?: "October",
+                currentYear = activeReport?.year ?: "2026",
+                onDismiss = { activeModal = SettingsModalType.NONE },
+                onConfirm = { month, year, applyToAll ->
+                    onChangeMonthYear(month, year, applyToAll)
+                    activeModal = SettingsModalType.NONE
+                    Toast.makeText(
+                        context,
+                        if (applyToAll) "Updated month to $month $year in all 3 reports"
+                        else "Updated Monthly Report to $month $year",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+            )
+        }
+
         SettingsModalType.NOTIFICATION -> {
             NotificationSettingsDialog(
                 dailyEnabled = dailyReminderEnabled,
@@ -307,43 +461,9 @@ fun SettingsScreen(
             )
         }
 
-        SettingsModalType.MANAGE_WORKERS -> {
-            ManageWorkersModal(
-                workerCount = workerCount,
-                onDismiss = { activeModal = SettingsModalType.NONE },
-                onAddWorker = {
-                    activeModal = SettingsModalType.NONE
-                    onAddWorker?.invoke()
-                },
-                onOpenRefill = {
-                    activeModal = SettingsModalType.NONE
-                    onNavigateEntry()
-                },
-            )
-        }
+        SettingsModalType.MANAGE_WORKERS -> Unit
 
-        SettingsModalType.CUSTOM_ENTRIES -> {
-            CustomEntriesModal(
-                customWorks = customWorks,
-                onDismiss = { activeModal = SettingsModalType.NONE },
-                onAddWork = { name, rate, category, unitLabel ->
-                    onAddCustomWork(name, rate, category, unitLabel)
-                    Toast.makeText(context, "Added '$name' at ${formatRupees(rate)}", Toast.LENGTH_SHORT).show()
-                },
-                onUpdateWork = { updated ->
-                    onUpdateCustomWork(updated)
-                    Toast.makeText(context, "Updated '${updated.name}'", Toast.LENGTH_SHORT).show()
-                },
-                onDeleteWork = { id ->
-                    onDeleteCustomWork(id)
-                    Toast.makeText(context, "Removed work item", Toast.LENGTH_SHORT).show()
-                },
-                onResetWorks = {
-                    onResetCustomWorks()
-                    Toast.makeText(context, "Restored default works & rates", Toast.LENGTH_SHORT).show()
-                },
-            )
-        }
+        SettingsModalType.CUSTOM_ENTRIES -> Unit
 
         SettingsModalType.DISPLAY_THEME -> {
             DisplayThemeModal(
@@ -389,12 +509,12 @@ fun SettingsScreen(
 @Composable
 private fun SettingsItemRow(
     icon: ImageVector,
-    iconBgColor: Color = Color(0xFFE0F2FE),
-    iconTint: Color = Color(0xFF0F766E),
+    iconBgColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     title: String,
     subtitle: String,
-    titleColor: Color = Color(0xFF0F172A),
-    subtitleColor: Color = Color(0xFF64748B),
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     onClick: () -> Unit,
     testTag: String,
 ) {
@@ -452,7 +572,7 @@ private fun SettingsItemRow(
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = if (titleColor == Color(0xFFEF4444)) Color(0xFFEF4444) else Color(0xFF94A3B8),
+            tint = if (titleColor == MedicalRedError) MedicalRedError else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp),
         )
     }
@@ -467,8 +587,8 @@ private fun SettingsBottomBar(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Row(
             modifier = Modifier
@@ -518,7 +638,7 @@ private fun BottomNavItem(
     onClick: () -> Unit,
     testTag: String,
 ) {
-    val tint = if (isActive) Color(0xFF0F766E) else Color(0xFF64748B)
+    val tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -564,10 +684,10 @@ private fun AccountDetailsDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
-                    modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFE0F2FE)),
+                    modifier = Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 }
                 Text("Account & PHC Profile", fontWeight = FontWeight.Bold)
             }
@@ -576,12 +696,12 @@ private fun AccountDetailsDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFFF1F5F9),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("Verified Officer Account", style = MaterialTheme.typography.labelSmall, color = Color(0xFF0F766E), fontWeight = FontWeight.Bold)
-                        Text("+91 98XXX XXXXX • Primary Health Centre", style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
+                        Text("Verified Officer Account", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("+91 98XXX XXXXX • Primary Health Centre", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 OutlinedTextField(
@@ -616,7 +736,6 @@ private fun AccountDetailsDialog(
                         onDismiss()
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
             ) {
                 Text("Save Profile")
             }
@@ -644,10 +763,10 @@ private fun NotificationSettingsDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
-                    modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFE0F2FE)),
+                    modifier = Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.Notifications, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 }
                 Text("Notification Settings", fontWeight = FontWeight.Bold)
             }
@@ -661,12 +780,15 @@ private fun NotificationSettingsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Daily Report Reminders", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text("Remind to verify pending ASHA data entries", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                        Text("Remind to verify pending ASHA data entries", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = enabled,
                         onCheckedChange = { enabled = it },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF0F766E), checkedTrackColor = Color(0xFFCCFBF1)),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.primary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                        ),
                     )
                 }
 
@@ -681,7 +803,7 @@ private fun NotificationSettingsDialog(
                             listOf("09:00 AM", "10:00 AM", "05:00 PM").forEach { t ->
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (selectedTime == t) Color(0xFF0F766E) else Color(0xFFF1F5F9),
+                                    color = if (selectedTime == t) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .clickable { selectedTime = t },
@@ -689,7 +811,7 @@ private fun NotificationSettingsDialog(
                                     Text(
                                         text = t,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (selectedTime == t) Color.White else Color(0xFF334155),
+                                        color = if (selectedTime == t) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                     )
                                 }
@@ -700,10 +822,7 @@ private fun NotificationSettingsDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onSave(enabled, selectedTime) },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
-            ) {
+            Button(onClick = { onSave(enabled, selectedTime) }) {
                 Text("Save")
             }
         },
@@ -713,270 +832,513 @@ private fun NotificationSettingsDialog(
     )
 }
 
-@Composable
-private fun ManageWorkersModal(
-    workerCount: Int,
-    onDismiss: () -> Unit,
-    onAddWorker: () -> Unit,
-    onOpenRefill: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFE0F2FE)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Outlined.Group, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(20.dp))
-                }
-                Text("Manage Workers", fontWeight = FontWeight.Bold)
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Active Roster: $workerCount ASHA Workers (Monthly & Extra Money) • 44 ASHA Workers (Headwise)",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF334155),
-                )
-                Text(
-                    text = "All worker names, villages, and account details are stored safely in local database.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF64748B),
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Button(
-                    onClick = onAddWorker,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Add New ASHA Worker")
-                }
-                OutlinedButton(
-                    onClick = onOpenRefill,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Open Worker Refill & Entry")
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
-        },
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CustomEntriesModal(
+private fun WorksAndRatesManagerScreen(
     customWorks: List<CustomWorkEntity>,
-    onDismiss: () -> Unit,
-    onAddWork: (name: String, rate: Int, category: String, unitLabel: String) -> Unit,
+    onBack: () -> Unit,
+    onAddWork: (reportType: String, name: String, rate: Int, category: String, unitLabel: String) -> Unit,
     onUpdateWork: (CustomWorkEntity) -> Unit,
     onDeleteWork: (Long) -> Unit,
-    onResetWorks: () -> Unit,
+    onResetAllWorks: () -> Unit,
+    onResetReportWorks: (reportType: String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selectedReport by remember { mutableStateOf<ReportWorkSection?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("All") }
     var showAddDialog by remember { mutableStateOf(false) }
     var workToEdit by remember { mutableStateOf<CustomWorkEntity?>(null) }
     var workToDelete by remember { mutableStateOf<CustomWorkEntity?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color(0xFFF8FAFC),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 28.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFE0F2FE)),
-                        contentAlignment = Alignment.Center,
+    BackHandler {
+        if (selectedReport != null) {
+            selectedReport = null
+            searchQuery = ""
+            selectedCategory = "All"
+        } else {
+            onBack()
+        }
+    }
+
+    val activeSection = selectedReport
+    val reportWorks = remember(customWorks, activeSection) {
+        if (activeSection == null) emptyList()
+        else customWorks.filter { it.reportType == activeSection.key }
+    }
+
+    val categories = remember(reportWorks) {
+        listOf("All") + reportWorks.map { it.category }.distinct()
+    }
+
+    val filteredWorks = remember(reportWorks, searchQuery, selectedCategory) {
+        val q = searchQuery.trim().lowercase()
+        reportWorks.filter { work ->
+            val matchesCat = selectedCategory == "All" || work.category == selectedCategory
+            val matchesQuery = q.isEmpty() ||
+                work.name.lowercase().contains(q) ||
+                work.category.lowercase().contains(q) ||
+                work.rate.toString().contains(q)
+            matchesCat && matchesQuery
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        contentWindowInsets = WindowInsets.safeDrawing,
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+                navigationIcon = {
+                    IconButton(
+                        onClick = {
+                            if (activeSection != null) {
+                                selectedReport = null
+                                searchQuery = ""
+                                selectedCategory = "All"
+                            } else {
+                                onBack()
+                            }
+                        },
+                        modifier = Modifier.testTag(
+                            if (activeSection != null) "settings_works_report_back_btn" else "settings_works_close_btn",
+                        ),
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.Assignment, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(20.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = if (activeSection != null) "Back to Reports" else "Back to Settings",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
+                },
+                title = {
                     Column {
                         Text(
-                            text = "Works & Rates (${customWorks.size})",
+                            text = activeSection?.title ?: "Reports Works & Rates",
                             style = MaterialTheme.typography.titleMedium,
                             fontFamily = JakartaFontFamily,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A),
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Add new works, change rates or remove items",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF64748B),
+                            text = if (activeSection != null) {
+                                "${reportWorks.size} works • Edit work name, rate or delete"
+                            } else {
+                                "Select a report first to edit works & rates"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("settings_works_close_btn"),
-                ) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFF0F172A))
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(
-                    onClick = { showAddDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1.3f)
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_btn_add_work"),
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Add Work & Rate", fontWeight = FontWeight.SemiBold)
-                }
-
-                OutlinedButton(
-                    onClick = { showResetConfirm = true },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(0.9f)
-                        .heightIn(min = 48.dp)
-                        .testTag("settings_btn_reset_works"),
-                ) {
-                    Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Reset List")
-                }
-            }
-
-            if (customWorks.isEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                },
+                actions = {
+                    IconButton(
+                        onClick = { showResetConfirm = true },
+                        modifier = Modifier.testTag(
+                            if (activeSection != null) "settings_btn_reset_report_works" else "settings_btn_reset_works",
+                        ),
                     ) {
-                        Text("No works configured", fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
-                        Text("Tap 'Add Work & Rate' to add a new work item and rate.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                        Icon(
+                            imageVector = Icons.Filled.RestartAlt,
+                            contentDescription = "Reset Default Works",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
                     }
-                }
-            } else {
-                customWorks.forEach { work ->
-                    Card(
+                },
+            )
+        },
+    ) { innerPadding ->
+        if (activeSection == null) {
+            // STEP 1: Show all reports first
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "reports_picker_banner") {
+                    Surface(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("settings_work_card_${work.id}"),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "Choose a Report",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontFamily = JakartaFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = "Tap any report below to view its works and edit work names, rates, add new works, or delete items.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+
+                items(ReportWorkSection.entries, key = { it.key }) { section ->
+                    val worksInReport = customWorks.filter { it.reportType == section.key }
+                    val ratePreview = worksInReport.take(3).joinToString(" • ") { formatRupees(it.rate) }
+
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_report_card_${section.key}")
+                            .clickable {
+                                selectedReport = section
+                                searchQuery = ""
+                                selectedCategory = "All"
+                            },
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xFFE0F2FE),
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f),
                                 ) {
-                                    Text(
-                                        text = work.category,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFF0369A1),
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = when (section) {
+                                                ReportWorkSection.MONTHLY -> Icons.Outlined.Edit
+                                                ReportWorkSection.EXTRA_MONEY -> Icons.Outlined.Description
+                                                ReportWorkSection.HEADWISE -> Icons.Outlined.Print
+                                            },
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = section.title,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontFamily = JakartaFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = section.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = formatRupees(work.rate),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontFamily = MonoNumeralFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF0F766E),
-                                    )
-                                    Text(
-                                        text = work.unitLabel,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF64748B),
-                                        fontSize = 11.sp,
-                                    )
-                                }
+
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = "Open ${section.title}",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp),
+                                )
                             }
 
-                            Text(
-                                text = work.name,
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = DevanagariFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = Color(0xFF0F172A),
-                            )
-
-                            HorizontalDivider(color = Color(0xFFF1F5F9))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                ) {
+                                    Text(
+                                        text = "${worksInReport.size} Works & Rates",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    )
+                                }
+
+                                if (ratePreview.isNotEmpty()) {
+                                    Text(
+                                        text = ratePreview,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = MonoNumeralFontFamily,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // STEP 2: Show selected report's works & rates to edit name, rate, add, or delete
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = { showAddDialog = true },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_btn_add_work"),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Add Work & Rate to ${activeSection.title}", fontWeight = FontWeight.SemiBold)
+                        }
+
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("Search work name, category or ₹ rate...") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Search,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_works_search_input"),
+                        )
+
+                        if (categories.size > 2) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                FilledTonalButton(
-                                    onClick = { workToEdit = work },
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier
-                                        .weight(1.3f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("settings_btn_edit_work_${work.id}"),
-                                ) {
-                                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Change Rate & Name", style = MaterialTheme.typography.labelMedium)
+                                categories.forEach { category ->
+                                    val isSelected = selectedCategory == category
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = { selectedCategory = category },
+                                        label = {
+                                            Text(
+                                                text = category,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.primary,
+                                        ),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("settings_works_filter_${category.lowercase().replace(" ", "_")}"),
+                                    )
                                 }
-                                OutlinedButton(
-                                    onClick = { workToDelete = work },
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
-                                    modifier = Modifier
-                                        .weight(0.9f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("settings_btn_remove_work_${work.id}"),
+                            }
+                        }
+                    }
+                }
+
+                if (filteredWorks.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = if (reportWorks.isEmpty()) "No works in ${activeSection.title}" else "No matching works found",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = if (reportWorks.isEmpty()) {
+                                        "Tap 'Add Work & Rate' above or tap Reset to restore defaults."
+                                    } else {
+                                        "Try clearing your search or switching category filter."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(filteredWorks, key = { it.id }) { work ->
+                            Card(
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("settings_work_card_${work.id}")
+                                    .clickable { workToEdit = work },
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(Icons.Filled.Delete, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Remove", color = Color(0xFFEF4444), style = MaterialTheme.typography.labelMedium)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                        ) {
+                                            Text(
+                                                text = work.category,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            )
+                                        }
+
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clickable { workToEdit = work },
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            ) {
+                                                Text(
+                                                    text = formatRupees(work.rate),
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontFamily = MonoNumeralFontFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                                Text(
+                                                    text = "• ${work.unitLabel}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Text(
+                                        text = work.name,
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontFamily = DevanagariFontFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        FilledTonalButton(
+                                            onClick = { workToEdit = work },
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier
+                                                .weight(1.3f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("settings_btn_edit_work_${work.id}"),
+                                        ) {
+                                            Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Change Rate / Name", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { workToDelete = work },
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = BorderStroke(1.dp, MedicalRedError.copy(alpha = 0.45f)),
+                                            modifier = Modifier
+                                                .weight(0.9f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("settings_btn_remove_work_${work.id}"),
+                                        ) {
+                                            Icon(Icons.Filled.Delete, contentDescription = null, tint = MedicalRedError, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Delete", color = MedicalRedError, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -986,13 +1348,13 @@ private fun CustomEntriesModal(
         }
     }
 
-    if (showAddDialog) {
+    if (showAddDialog && activeSection != null) {
         SettingsAddEditWorkDialog(
             work = null,
             onDismiss = { showAddDialog = false },
             onSave = { name, rate, category, unitLabel ->
                 showAddDialog = false
-                onAddWork(name, rate, category, unitLabel)
+                onAddWork(activeSection.key, name, rate, category, unitLabel)
             },
         )
     }
@@ -1017,8 +1379,8 @@ private fun CustomEntriesModal(
     workToDelete?.let { work ->
         AlertDialog(
             onDismissRequest = { workToDelete = null },
-            title = { Text("Remove Work?", fontWeight = FontWeight.Bold, color = Color(0xFFEF4444)) },
-            text = { Text("Remove '${work.name}' (${formatRupees(work.rate)}) from Works & Rates?") },
+            title = { Text("Delete Work?", fontWeight = FontWeight.Bold, color = MedicalRedError) },
+            text = { Text("Delete '${work.name}' (${formatRupees(work.rate)}) from ${ReportWorkSection.fromKey(work.reportType).title}?") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1026,10 +1388,10 @@ private fun CustomEntriesModal(
                         workToDelete = null
                         onDeleteWork(id)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                    colors = ButtonDefaults.buttonColors(containerColor = MedicalRedError),
                     modifier = Modifier.testTag("settings_confirm_remove_work_btn"),
                 ) {
-                    Text("Remove")
+                    Text("Delete")
                 }
             },
             dismissButton = {
@@ -1041,15 +1403,31 @@ private fun CustomEntriesModal(
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            title = { Text("Reset Works & Rates?", fontWeight = FontWeight.Bold) },
-            text = { Text("Restore the default list of official ASHA incentive works and rates?") },
+            title = {
+                Text(
+                    text = if (activeSection != null) "Reset ${activeSection.title}?" else "Reset All Reports Works & Rates?",
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = {
+                Text(
+                    text = if (activeSection != null) {
+                        "Restore the default works and rates for ${activeSection.title}?"
+                    } else {
+                        "Restore the default works and rates across all 3 reports?"
+                    },
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
                         showResetConfirm = false
-                        onResetWorks()
+                        if (activeSection != null) {
+                            onResetReportWorks(activeSection.key)
+                        } else {
+                            onResetAllWorks()
+                        }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
                 ) {
                     Text("Reset List")
                 }
@@ -1110,14 +1488,18 @@ private fun SettingsAddEditWorkDialog(
                     onValueChange = { category = it },
                     label = { Text("Category") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_input_work_category"),
                 )
                 OutlinedTextField(
                     value = unitLabel,
                     onValueChange = { unitLabel = it },
                     label = { Text("Unit (e.g. Per Activity, Per Month)") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_input_work_unit"),
                 )
             }
         },
@@ -1130,7 +1512,6 @@ private fun SettingsAddEditWorkDialog(
                     }
                 },
                 enabled = name.isNotBlank() && rateStr.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
                 modifier = Modifier.testTag("settings_save_work_btn"),
             ) {
                 Text(if (isEdit) "Save Changes" else "Add Work")
@@ -1149,25 +1530,25 @@ private fun DisplayThemeModal(onDismiss: () -> Unit) {
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
-                    modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFE0F2FE)),
+                    modifier = Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.Tv, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Tv, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 }
                 Text("Display & Theme", fontWeight = FontWeight.Bold)
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Theme: Light Clinical Medical", fontWeight = FontWeight.SemiBold)
+                Text("Theme: Royal Violet Clean", fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(Color(0xFF0F766E)))
-                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(Color(0xFF0284C7)))
-                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(Color(0xFFD97706)))
-                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(Color(0xFF10B981)))
+                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary))
+                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(MedicalAmberTertiary))
+                    Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(MedicalEmeraldSuccess))
                 }
-                Text("Typography: Outfit + Inter + Roboto Mono", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
-                Text("Monospace Numerals for INR currency & auto-sum calculations", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                Text("Typography: Plus Jakarta Sans + Roboto Mono", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Monospace Numerals for INR currency & auto-sum calculations", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
@@ -1187,10 +1568,10 @@ private fun DataBackupModal(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
-                    modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFE0F2FE)),
+                    modifier = Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.Storage, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 }
                 Text("Data Backup & Restore", fontWeight = FontWeight.Bold)
             }
@@ -1199,7 +1580,9 @@ private fun DataBackupModal(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onZeroAllBars,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MedicalAmberTertiary),
                 ) {
                     Icon(Icons.Filled.CleaningServices, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
@@ -1209,8 +1592,9 @@ private fun DataBackupModal(
 
                 Button(
                     onClick = onRestoreBaseline,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                 ) {
                     Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -1231,10 +1615,10 @@ private fun HelpSupportModal(onDismiss: () -> Unit) {
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
-                    modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFE0F2FE)),
+                    modifier = Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(20.dp))
+                    Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 }
                 Text("Help & Support", fontWeight = FontWeight.Bold)
             }
@@ -1245,16 +1629,16 @@ private fun HelpSupportModal(onDismiss: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("1. Monthly Report", fontWeight = FontWeight.Bold)
-                Text("27-column official incentive form for 22 ASHA workers.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                Text("27-column official incentive form for 22 ASHA workers.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                 Text("2. Extra Money Report", fontWeight = FontWeight.Bold)
-                Text("5-column state increase allowance format (Full ₹10,000 / No-VHND ₹9,400).", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                Text("5-column state increase allowance format (Full ₹10,000 / No-VHND ₹9,400).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                 Text("3. Headwise Report", fontWeight = FontWeight.Bold)
-                Text("44 ASHA workers categorized across 5 official heads + ₹5,000 state grant.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                Text("44 ASHA workers categorized across 5 official heads + ₹5,000 state grant.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                 Text("Auto Sum Features", fontWeight = FontWeight.Bold)
-                Text("Calculates all subtotals, grand totals, and breakdowns automatically in real time.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                Text("Calculates all subtotals, grand totals, and breakdowns automatically in real time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
@@ -1273,25 +1657,25 @@ private fun LogoutConfirmDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
-                    modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFFEE2E2)),
+                    modifier = Modifier.size(32.dp).clip(CircleShape).background(MedicalRedContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(20.dp))
+                    Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = MedicalRedError, modifier = Modifier.size(20.dp))
                 }
-                Text("Logout / Reset Session", fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
+                Text("Logout / Reset Session", fontWeight = FontWeight.Bold, color = MedicalRedError)
             }
         },
         text = {
             Text(
                 text = "Sign out or change verified mobile number. Your local database records remain safe and auto-saved on this device.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF334155),
+                color = MaterialTheme.colorScheme.onSurface,
             )
         },
         confirmButton = {
             Button(
                 onClick = onConfirmLogout,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                colors = ButtonDefaults.buttonColors(containerColor = MedicalRedError),
             ) {
                 Text("Confirm Logout")
             }

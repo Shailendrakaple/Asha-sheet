@@ -105,9 +105,9 @@ private enum class WizardStage(
         groups = listOf(ActivityGroup.RI_ACTIVITY, ActivityGroup.CHILD_HEALTH),
     ),
     STAGE_MOTHER(
-        stageTitle = "3. Mother Health",
-        subtitle = "JSY ANC, deliveries, women IFA & NCD",
-        groups = listOf(ActivityGroup.MOTHER_HEALTH),
+        stageTitle = "3. Mother Health & NCD",
+        subtitle = "JSY ANC, deliveries, women IFA, MAA, Aayushman & NCD",
+        groups = listOf(ActivityGroup.MOTHER_HEALTH, ActivityGroup.NCD_ACTIVITY),
     ),
     STAGE_FP_RKSK(
         stageTitle = "4. FP & RKSK",
